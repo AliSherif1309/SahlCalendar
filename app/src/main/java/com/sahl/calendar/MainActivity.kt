@@ -130,7 +130,7 @@ class MainActivity : Activity() {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         }
-        headerSub = SahlUi.text(this, "", 12f, p.gold, true).apply {
+        headerSub = SahlUi.text(this, "", 12f, p.green, true).apply {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         }
@@ -139,7 +139,7 @@ class MainActivity : Activity() {
         topBar.addView(titleCol, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
 
         // 1-tap Today pill
-        val todayPill = SahlUi.pill(this, getString(R.string.today), p.goldSoft, p.gold, p.gold) {
+        val todayPill = SahlUi.pill(this, getString(R.string.today), p.greenSoft, p.green, p.green) {
             selectedDate = LocalDate.now()
             currentMonth = YearMonth.from(selectedDate)
             reloadData()
@@ -221,10 +221,10 @@ class MainActivity : Activity() {
         val prevIcon = if (ar) R.drawable.ic_chevron_right else R.drawable.ic_chevron_left
         val nextIcon = if (ar) R.drawable.ic_chevron_left else R.drawable.ic_chevron_right
 
-        controlRow.addView(SahlUi.iconButton(this, prevIcon, getString(R.string.prev_month), p.gold, 34) {
+        controlRow.addView(SahlUi.iconButton(this, prevIcon, getString(R.string.prev_month), p.green, 34) {
             stepPeriod(-1)
         })
-        controlRow.addView(SahlUi.iconButton(this, nextIcon, getString(R.string.next_month), p.gold, 34) {
+        controlRow.addView(SahlUi.iconButton(this, nextIcon, getString(R.string.next_month), p.green, 34) {
             stepPeriod(+1)
         })
 
@@ -255,17 +255,17 @@ class MainActivity : Activity() {
         scroll.addView(bodyContainer)
         mainCol.addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
 
-        // Floating Gold Action Button (+)
+        // Floating Emerald Action Button (+)
         val fabSize = SahlUi.dp(this, 56)
         fab = FrameLayout(this).apply {
-            background = SahlUi.ripple(SahlUi.oval(p.goldBright), SahlUi.BG_DARK, fabSize / 2)
+            background = SahlUi.ripple(SahlUi.oval(p.green), Color.WHITE, fabSize / 2)
             elevation = SahlUi.dp(this@MainActivity, 6).toFloat()
             isClickable = true
             isFocusable = true
             contentDescription = getString(R.string.new_event)
             addView(ImageView(this@MainActivity).apply {
                 setImageResource(R.drawable.ic_add)
-                setColorFilter(SahlUi.BG_DARK)
+                setColorFilter(Color.WHITE)
             }, FrameLayout.LayoutParams(SahlUi.dp(this@MainActivity, 26), SahlUi.dp(this@MainActivity, 26), Gravity.CENTER))
             setOnClickListener {
                 if (!CalendarRepository.hasWritePermission(this@MainActivity)) {
@@ -336,8 +336,8 @@ class MainActivity : Activity() {
             val pill = SahlUi.pill(
                 this,
                 label,
-                if (active) p.goldBright else Color.TRANSPARENT,
-                if (active) SahlUi.BG_DARK else p.muted,
+                if (active) p.green else Color.TRANSPARENT,
+                if (active) Color.WHITE else p.muted,
             ) {
                 if (viewMode != mode) {
                     viewMode = mode
@@ -378,16 +378,16 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             val pad = SahlUi.dp(this@MainActivity, 14)
             setPadding(pad, pad, pad, pad)
-            background = SahlUi.shape(p.surface, SahlUi.dp(this@MainActivity, 18), SahlUi.dp(this@MainActivity, 1), p.gold)
+            background = SahlUi.shape(p.surface, SahlUi.dp(this@MainActivity, 18), SahlUi.dp(this@MainActivity, 1), p.ring)
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
                 bottomMargin = SahlUi.dp(this@MainActivity, 12)
             }
         }
-        card.addView(SahlUi.text(this, getString(R.string.perm_title), 15f, p.gold, true))
+        card.addView(SahlUi.text(this, getString(R.string.perm_title), 15f, p.ink, true))
         card.addView(SahlUi.text(this, getString(R.string.perm_body), 12f, p.muted).apply {
             setPadding(0, SahlUi.dp(this@MainActivity, 4), 0, SahlUi.dp(this@MainActivity, 10))
         })
-        val btn = SahlUi.pill(this, getString(R.string.grant_permission), p.goldBright, SahlUi.BG_DARK) {
+        val btn = SahlUi.pill(this, getString(R.string.grant_permission), p.green, Color.WHITE) {
             requestCalendarPermissions()
         }
         card.addView(btn, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
@@ -454,14 +454,14 @@ class MainActivity : Activity() {
                 val dayEvents = CalendarMath.eventsForDay(filtered, d, zone)
 
                 val bgColor = when {
-                    isSelected -> p.goldSoft
+                    isSelected -> p.greenSoft
                     isToday -> p.greenSoft
-                    occ != null && occ.isMajor -> 0x26E5BC54
-                    occ == IslamicOccasion.WHITE_DAY -> 0x14E5BC54
+                    occ != null && occ.isMajor -> 0x24E2C25B
+                    occ == IslamicOccasion.WHITE_DAY -> 0x14E2C25B
                     else -> Color.TRANSPARENT
                 }
                 val strokeColor = when {
-                    isSelected -> p.gold
+                    isSelected -> p.green
                     isToday -> p.green
                     else -> Color.TRANSPARENT
                 }
@@ -472,7 +472,7 @@ class MainActivity : Activity() {
                     val r = SahlUi.dp(this@MainActivity, 12)
                     background = SahlUi.ripple(
                         SahlUi.shape(bgColor, r, if (strokeColor != Color.TRANSPARENT) SahlUi.dp(this@MainActivity, 1) else 0, strokeColor),
-                        p.gold,
+                        p.green,
                         r,
                     )
                     alpha = if (cell.inCurrentMonth) 1f else 0.35f
@@ -495,7 +495,7 @@ class MainActivity : Activity() {
                 val secondaryText = if (hijriProminent) gregText else hijriText
 
                 val primaryColor = when {
-                    isSelected -> p.gold
+                    isSelected -> p.green
                     isToday -> p.ink
                     occ != null && occ.isMajor -> p.gold
                     else -> p.ink
@@ -524,7 +524,7 @@ class MainActivity : Activity() {
                 val dotSize = SahlUi.dp(this, 5)
                 if (occ != null && occ.isMajor) {
                     dotsRow.addView(View(this).apply {
-                        background = SahlUi.oval(p.goldBright)
+                        background = SahlUi.oval(p.gold)
                         layoutParams = LinearLayout.LayoutParams(dotSize, dotSize).apply {
                             marginEnd = SahlUi.dp(this@MainActivity, 2)
                         }
@@ -579,7 +579,7 @@ class MainActivity : Activity() {
         val greg = NumeralFormatter.formatDigits(date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", loc)), useArNums)
         val hijri = HijriCalendarEngine.formatFull(date, prefs.hijriOffset, ar, useArNums)
         titleCol.addView(SahlUi.text(this, greg, 16f, p.ink, true))
-        titleCol.addView(SahlUi.text(this, hijri, 12f, p.gold))
+        titleCol.addView(SahlUi.text(this, hijri, 12f, p.green))
         hdr.addView(titleCol, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
 
         val occ = HijriCalendarEngine.occasionFor(date, prefs.hijriOffset)
@@ -624,12 +624,12 @@ class MainActivity : Activity() {
                 val r = SahlUi.dp(this@MainActivity, 12)
                 background = SahlUi.ripple(
                     SahlUi.shape(
-                        when { isSel -> p.goldBright; isToday -> p.greenSoft; else -> Color.TRANSPARENT },
+                        when { isSel -> p.green; isToday -> p.greenSoft; else -> Color.TRANSPARENT },
                         r,
                         if (isToday && !isSel) SahlUi.dp(this@MainActivity, 1) else 0,
                         p.green,
                     ),
-                    p.gold,
+                    p.green,
                     r,
                 )
                 isClickable = true
@@ -639,15 +639,15 @@ class MainActivity : Activity() {
                     renderBody()
                 }
             }
-            val fg = if (isSel) SahlUi.BG_DARK else p.ink
-            val subFg = if (isSel) SahlUi.BG_DARK else if (occ != null) p.gold else p.muted
+            val fg = if (isSel) Color.WHITE else p.ink
+            val subFg = if (isSel) Color.WHITE else if (occ != null) p.gold else p.muted
             col.addView(SahlUi.text(this, getString(CalendarMath.shortDowRes(d.dayOfWeek)), 10f, subFg, true))
             col.addView(SahlUi.text(this, fmtNum(d.dayOfMonth.toString()), 15f, fg, true).apply {
                 setPadding(0, SahlUi.dp(this@MainActivity, 2), 0, 0)
             })
             col.addView(SahlUi.text(this, fmtNum(hDay.toString()), 10f, subFg))
             col.addView(View(this).apply {
-                background = SahlUi.oval(if (hasEv) (if (isSel) SahlUi.BG_DARK else p.goldBright) else Color.TRANSPARENT)
+                background = SahlUi.oval(if (hasEv) (if (isSel) Color.WHITE else p.gold) else Color.TRANSPARENT)
                 layoutParams = LinearLayout.LayoutParams(SahlUi.dp(this@MainActivity, 5), SahlUi.dp(this@MainActivity, 5)).apply {
                     topMargin = SahlUi.dp(this@MainActivity, 3)
                 }
@@ -672,7 +672,7 @@ class MainActivity : Activity() {
             val dayLabel = NumeralFormatter.formatDigits(d.format(dateFmt), prefs.useArabicNumerals(this))
             val hijriDayStr = HijriCalendarEngine.formatFull(d, prefs.hijriOffset, SahlUi.isArabic(this), prefs.useArabicNumerals(this))
             val labelCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            labelCol.addView(SahlUi.text(this, dayLabel, 14f, if (d == selectedDate || d == today) p.gold else p.ink, true))
+            labelCol.addView(SahlUi.text(this, dayLabel, 14f, if (d == selectedDate || d == today) p.green else p.ink, true))
             labelCol.addView(SahlUi.text(this, hijriDayStr, 11f, p.muted))
             hdr.addView(labelCol, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             if (occ != null) {
@@ -716,7 +716,7 @@ class MainActivity : Activity() {
                 append(NumeralFormatter.formatDigits(d.format(dateFmt), prefs.useArabicNumerals(this@MainActivity)))
             }
             val hijriStr = HijriCalendarEngine.formatFull(d, prefs.hijriOffset, SahlUi.isArabic(this), prefs.useArabicNumerals(this))
-            titleCol.addView(SahlUi.text(this, gregStr, 14f, if (offset == 0) p.gold else p.ink, true))
+            titleCol.addView(SahlUi.text(this, gregStr, 14f, if (offset == 0) p.green else p.ink, true))
             titleCol.addView(SahlUi.text(this, hijriStr, 11f, p.muted))
             hdr.addView(titleCol, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             if (occ != null) {
@@ -759,7 +759,7 @@ class MainActivity : Activity() {
             val h = SahlUi.dp(this@MainActivity, 12)
             val v = SahlUi.dp(this@MainActivity, 10)
             setPadding(h, v, h, v)
-            background = SahlUi.ripple(SahlUi.shape(p.surface, r, SahlUi.dp(this@MainActivity, 1), p.ring), p.gold, r)
+            background = SahlUi.ripple(SahlUi.shape(p.surface, r, SahlUi.dp(this@MainActivity, 1), p.ring), p.green, r)
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
                 bottomMargin = SahlUi.dp(this@MainActivity, 8)
             }
@@ -873,7 +873,7 @@ class MainActivity : Activity() {
         val hijriStr = HijriCalendarEngine.formatFull(d, prefs.hijriOffset, SahlUi.isArabic(this), prefs.useArabicNumerals(this))
 
         body.addView(SahlUi.text(this, dateStr, 14f, p.ink, true))
-        body.addView(SahlUi.text(this, hijriStr, 12f, p.gold).apply {
+        body.addView(SahlUi.text(this, hijriStr, 12f, p.green).apply {
             setPadding(0, SahlUi.dp(this@MainActivity, 2), 0, SahlUi.dp(this@MainActivity, 8))
         })
         body.addView(SahlUi.text(this, formatEventTime(ev), 13f, p.muted))
@@ -1052,11 +1052,11 @@ class MainActivity : Activity() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                 }
-                val minus = SahlUi.pill(this@MainActivity, "−", Color.TRANSPARENT, p.gold) {
+                val minus = SahlUi.pill(this@MainActivity, "−", Color.TRANSPARENT, p.green) {
                     onMinus(); valTv.text = valueText()
                 }
                 valTv = SahlUi.text(this@MainActivity, valueText(), 13f, p.ink, true).apply { gravity = Gravity.CENTER }
-                val plus = SahlUi.pill(this@MainActivity, "+", Color.TRANSPARENT, p.gold) {
+                val plus = SahlUi.pill(this@MainActivity, "+", Color.TRANSPARENT, p.green) {
                     onPlus(); valTv.text = valueText()
                 }
                 inner.addView(minus)
@@ -1117,8 +1117,8 @@ class MainActivity : Activity() {
                 val pill = SahlUi.pill(
                     this,
                     label,
-                    if (active) p.goldBright else p.surfaceAlt,
-                    if (active) SahlUi.BG_DARK else p.ink,
+                    if (active) p.green else p.surfaceAlt,
+                    if (active) Color.WHITE else p.ink,
                     if (active) 0 else p.ring,
                 ) {
                     reminderMin = mins

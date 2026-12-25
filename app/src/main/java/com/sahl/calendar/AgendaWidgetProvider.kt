@@ -13,7 +13,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 /**
- * Dark-emerald (#091E18 / #0E2A22) + Sahl Gold (#E5BC54) Agenda Home Widget.
+ * Canonical classic SahlOS Agenda Home Widget (#0F1715 / #18221F / #1E8A70, restrained #E2C25B accents).
  * Shows today's Hijri + Gregorian date, occasion pill if applicable, and upcoming events.
  */
 class AgendaWidgetProvider : AppWidgetProvider() {
