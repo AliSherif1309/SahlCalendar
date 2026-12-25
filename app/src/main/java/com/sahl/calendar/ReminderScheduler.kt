@@ -129,6 +129,7 @@ class EventReminderReceiver : BroadcastReceiver() {
             Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 ReminderScheduler.rescheduleUpcoming(context)
                 AgendaWidgetProvider.refreshAll(context)
+                MonthWidgetProvider.refreshAll(context)
             }
         }
     }

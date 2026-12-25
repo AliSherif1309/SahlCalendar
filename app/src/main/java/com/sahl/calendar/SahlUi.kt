@@ -234,19 +234,21 @@ object SahlUi {
         }
     }
 
-    /** Custom Sahl toggle switch (zero stock Switch). */
+    /** Custom animated Sahl toggle switch (zero stock Switch, RTL-aware, TalkBack-friendly). */
     class SahlSwitch(ctx: Context, private val p: Palette, initial: Boolean = false) : View(ctx) {
         var checked: Boolean = initial
             set(v) {
                 if (field != v) {
                     field = v
-                    invalidate()
+                    animateThumb(if (v) 1f else 0f)
                 }
             }
         var onToggle: ((Boolean) -> Unit)? = null
 
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val rect = RectF()
+        private var progress: Float = if (initial) 1f else 0f
+        private var animator: android.animation.ValueAnimator? = null
 
         init {
             isClickable = true
@@ -255,6 +257,26 @@ object SahlUi {
                 checked = !checked
                 onToggle?.invoke(checked)
             }
+        }
+
+        private fun animateThumb(target: Float) {
+            animator?.cancel()
+            animator = android.animation.ValueAnimator.ofFloat(progress, target).apply {
+                duration = 170L
+                interpolator = android.view.animation.DecelerateInterpolator()
+                addUpdateListener {
+                    progress = it.animatedValue as Float
+                    invalidate()
+                }
+                start()
+            }
+        }
+
+        override fun onInitializeAccessibilityNodeInfo(info: android.view.accessibility.AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(info)
+            info.className = "android.widget.Switch"
+            info.isCheckable = true
+            info.isChecked = checked
         }
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -268,19 +290,22 @@ object SahlUi {
             val inset = dp(context, 1).toFloat()
             rect.set(inset, inset, w - inset, h - inset)
             paint.style = Paint.Style.FILL
-            paint.color = if (checked) p.green else p.switchOff
+            paint.color = if (progress > 0.5f) p.green else p.switchOff
             canvas.drawRoundRect(rect, r, r, paint)
-            if (checked) {
+            if (progress > 0.1f) {
                 paint.style = Paint.Style.STROKE
-                paint.strokeWidth = 1.5f * context.resources.displayMetrics.density
-                paint.color = p.gold
+                paint.strokeWidth = 1.3f * context.resources.displayMetrics.density
+                paint.color = Color.argb((180 * progress).toInt().coerceIn(0, 255), Color.red(p.gold), Color.green(p.gold), Color.blue(p.gold))
                 canvas.drawRoundRect(rect, r, r, paint)
             }
             paint.style = Paint.Style.FILL
             paint.color = Color.WHITE
-            val pad = dp(context, 3).toFloat()
+            val pad = 3.5f * context.resources.displayMetrics.density
             val knobR = r - pad
-            val cx = if (checked) w - pad - knobR else pad + knobR
+            val minCx = pad + knobR
+            val maxCx = w - pad - knobR
+            val visualProgress = if (layoutDirection == LAYOUT_DIRECTION_RTL) 1f - progress else progress
+            val cx = minCx + (maxCx - minCx) * visualProgress
             canvas.drawCircle(cx, r, knobR, paint)
         }
     }

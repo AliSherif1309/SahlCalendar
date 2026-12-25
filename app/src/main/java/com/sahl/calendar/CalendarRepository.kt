@@ -156,28 +156,45 @@ object CalendarRepository {
         startMillis: Long,
         endMillis: Long,
         allDay: Boolean,
-        reminderMinutes: Int,
+        reminderMinutes: List<Int>,
+        rrule: String? = null,
+        eventColor: Int? = null,
     ): Long? {
         if (!hasWritePermission(ctx)) return null
         val tz = if (allDay) "UTC" else TimeZone.getDefault().id
+        val cleanRule = rrule?.trim()?.removePrefix("RRULE:")?.takeIf { it.isNotEmpty() }
+        val cleanReminders = reminderMinutes.distinct().filter { it > 0 }.sorted()
         val values = ContentValues().apply {
             put(CalendarContract.Events.CALENDAR_ID, calendarId)
             put(CalendarContract.Events.TITLE, title.trim())
             put(CalendarContract.Events.DESCRIPTION, description.trim())
             put(CalendarContract.Events.EVENT_LOCATION, location.trim())
             put(CalendarContract.Events.DTSTART, startMillis)
-            put(CalendarContract.Events.DTEND, maxOf(endMillis, startMillis))
+            if (cleanRule != null) {
+                // CalendarContract requires DURATION (not DTEND) for recurring events.
+                val durationSec = ((maxOf(endMillis, startMillis + 60_000L) - startMillis) / 1000L).coerceAtLeast(60L)
+                put(CalendarContract.Events.DURATION, if (allDay) "P1D" else "PT${durationSec}S")
+                putNull(CalendarContract.Events.DTEND)
+                put(CalendarContract.Events.RRULE, cleanRule)
+            } else {
+                put(CalendarContract.Events.DTEND, maxOf(endMillis, startMillis))
+                putNull(CalendarContract.Events.DURATION)
+                putNull(CalendarContract.Events.RRULE)
+            }
             put(CalendarContract.Events.ALL_DAY, if (allDay) 1 else 0)
             put(CalendarContract.Events.EVENT_TIMEZONE, tz)
-            put(CalendarContract.Events.HAS_ALARM, if (reminderMinutes > 0) 1 else 0)
+            put(CalendarContract.Events.HAS_ALARM, if (cleanReminders.isNotEmpty()) 1 else 0)
+            if (eventColor != null) {
+                put(CalendarContract.Events.EVENT_COLOR, eventColor)
+            }
         }
         return try {
             val uri = ctx.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values) ?: return null
             val eventId = ContentUris.parseId(uri)
-            if (reminderMinutes > 0) {
+            cleanReminders.forEach { mins ->
                 val rValues = ContentValues().apply {
                     put(CalendarContract.Reminders.EVENT_ID, eventId)
-                    put(CalendarContract.Reminders.MINUTES, reminderMinutes)
+                    put(CalendarContract.Reminders.MINUTES, mins)
                     put(CalendarContract.Reminders.METHOD, CalendarContract.Reminders.METHOD_ALERT)
                 }
                 runCatching { ctx.contentResolver.insert(CalendarContract.Reminders.CONTENT_URI, rValues) }
@@ -198,20 +215,36 @@ object CalendarRepository {
         startMillis: Long,
         endMillis: Long,
         allDay: Boolean,
-        reminderMinutes: Int,
+        reminderMinutes: List<Int>,
+        rrule: String? = null,
+        eventColor: Int? = null,
     ): Boolean {
         if (!hasWritePermission(ctx)) return false
         val tz = if (allDay) "UTC" else TimeZone.getDefault().id
+        val cleanRule = rrule?.trim()?.removePrefix("RRULE:")?.takeIf { it.isNotEmpty() }
+        val cleanReminders = reminderMinutes.distinct().filter { it > 0 }.sorted()
         val values = ContentValues().apply {
             put(CalendarContract.Events.CALENDAR_ID, calendarId)
             put(CalendarContract.Events.TITLE, title.trim())
             put(CalendarContract.Events.DESCRIPTION, description.trim())
             put(CalendarContract.Events.EVENT_LOCATION, location.trim())
             put(CalendarContract.Events.DTSTART, startMillis)
-            put(CalendarContract.Events.DTEND, maxOf(endMillis, startMillis))
+            if (cleanRule != null) {
+                val durationSec = ((maxOf(endMillis, startMillis + 60_000L) - startMillis) / 1000L).coerceAtLeast(60L)
+                put(CalendarContract.Events.DURATION, if (allDay) "P1D" else "PT${durationSec}S")
+                putNull(CalendarContract.Events.DTEND)
+                put(CalendarContract.Events.RRULE, cleanRule)
+            } else {
+                put(CalendarContract.Events.DTEND, maxOf(endMillis, startMillis))
+                putNull(CalendarContract.Events.DURATION)
+                putNull(CalendarContract.Events.RRULE)
+            }
             put(CalendarContract.Events.ALL_DAY, if (allDay) 1 else 0)
             put(CalendarContract.Events.EVENT_TIMEZONE, tz)
-            put(CalendarContract.Events.HAS_ALARM, if (reminderMinutes > 0) 1 else 0)
+            put(CalendarContract.Events.HAS_ALARM, if (cleanReminders.isNotEmpty()) 1 else 0)
+            if (eventColor != null) {
+                put(CalendarContract.Events.EVENT_COLOR, eventColor)
+            }
         }
         return try {
             val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)
@@ -224,10 +257,10 @@ object CalendarRepository {
                         arrayOf(eventId.toString()),
                     )
                 }
-                if (reminderMinutes > 0) {
+                cleanReminders.forEach { mins ->
                     val rValues = ContentValues().apply {
                         put(CalendarContract.Reminders.EVENT_ID, eventId)
-                        put(CalendarContract.Reminders.MINUTES, reminderMinutes)
+                        put(CalendarContract.Reminders.MINUTES, mins)
                         put(CalendarContract.Reminders.METHOD, CalendarContract.Reminders.METHOD_ALERT)
                     }
                     runCatching { ctx.contentResolver.insert(CalendarContract.Reminders.CONTENT_URI, rValues) }
@@ -249,9 +282,10 @@ object CalendarRepository {
         }
     }
 
-    fun queryPrimaryReminderMinutes(ctx: Context, eventId: Long): Int? {
-        if (!hasReadPermission(ctx)) return null
-        return try {
+    fun queryReminderMinutes(ctx: Context, eventId: Long): List<Int> {
+        if (!hasReadPermission(ctx)) return emptyList()
+        val list = mutableListOf<Int>()
+        try {
             ctx.contentResolver.query(
                 CalendarContract.Reminders.CONTENT_URI,
                 arrayOf(CalendarContract.Reminders.MINUTES),
@@ -259,11 +293,15 @@ object CalendarRepository {
                 arrayOf(eventId.toString()),
                 "${CalendarContract.Reminders.MINUTES} ASC",
             )?.use { c ->
-                if (c.moveToFirst()) c.getInt(0) else null
+                while (c.moveToNext()) {
+                    val m = c.getInt(0)
+                    if (m > 0) list += m
+                }
             }
         } catch (_: Exception) {
-            null
+            return emptyList()
         }
+        return list.distinct().sorted()
     }
 
     /** Convenience range helper for loading events around a month/week/agenda. */

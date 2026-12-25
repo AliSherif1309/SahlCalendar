@@ -125,7 +125,63 @@
 
     <!-- Widget -->
     <string name="widget_agenda_label">Sahl Agenda</string>
+    <string name="widget_month_label">Sahl Dual Month</string>
     <string name="widget_upcoming">Upcoming Events</string>
     <string name="widget_no_events">No upcoming events</string>
     <string name="widget_permission_needed">Open app to grant calendar access</string>
+
+    <!-- Prayer Times Overlay (SahlAdhan Integration) -->
+    <string name="pref_show_prayer_times">Show Prayer Times</string>
+    <string name="pref_show_prayer_times_desc">Overlay SahlAdhan prayer dividers on Day and Agenda timelines</string>
+    <string name="pref_prayer_adhan_missing">Install SahlAdhan to enable live prayer-time overlays</string>
+    <string name="prayer_conflict_hint">Overlaps with %1$s (%2$s)</string>
+
+    <!-- Pro Event Editor: Recurrence, Reminders, Color, Maps, ICS -->
+    <string name="field_repeat">Repeat</string>
+    <string name="repeat_none">Never</string>
+    <string name="repeat_daily">Daily</string>
+    <string name="repeat_weekly">Weekly</string>
+    <string name="repeat_monthly">Monthly</string>
+    <string name="repeat_yearly">Yearly</string>
+    <string name="field_reminders">Reminders</string>
+    <string name="reminder_10m">10m</string>
+    <string name="reminder_30m">30m</string>
+    <string name="reminder_1h">1h</string>
+    <string name="reminder_1d">1d</string>
+    <string name="field_color">Color</string>
+    <string name="color_default">Default</string>
+    <string name="open_in_maps">Open in SahlMaps</string>
+    <string name="maps_unavailable">No maps app available to open this location</string>
+    <string name="share_ics">Share .ics</string>
+    <string name="import_ics">Import .ics</string>
+    <string name="ics_imported_prompt">Imported from .ics file — review and save</string>
+    <string name="ics_import_failed">Could not read .ics calendar file</string>
+    <string name="ics_share_failed">Could not export .ics file</string>
+
+    <!-- Hijri <-> Gregorian Converter & Smart Countdowns Sheet -->
+    <string name="converter_title">Date Converter &amp; Countdowns</string>
+    <string name="tab_converter">Converter</string>
+    <string name="tab_countdowns">Countdowns</string>
+    <string name="gregorian_label">Gregorian</string>
+    <string name="hijri_label">Hijri (Umm al-Qura)</string>
+    <string name="jump_to_date">Jump to Date</string>
+    <string name="countdown_islamic">Islamic Occasions</string>
+    <string name="countdown_personal">Personal Countdowns</string>
+    <string name="countdown_add">Pin Countdown</string>
+    <string name="countdown_title_hint">Countdown name (travel, leave, milestone…)</string>
+    <string name="countdown_empty_personal">No personal countdowns pinned yet</string>
+    <string name="countdown_today">Today</string>
+    <string name="countdown_days_left">%1$s days</string>
+    <string name="countdown_one_day">1 day</string>
+    <string name="countdown_days_ago">%1$s days ago</string>
+    <string name="countdown_added">Countdown pinned</string>
+    <string name="countdown_deleted">Countdown removed</string>
+    <string name="countdown_title_required">Please enter a countdown name</string>
+    <string name="field_year">Year</string>
+    <string name="field_month">Month</string>
+    <string name="field_day">Day</string>
+    <string name="add">Add</string>
+    <string name="copy">Copy</string>
+    <string name="event_copied">Event details copied</string>
+    <string name="next_prayer">Next</string>
 </resources>

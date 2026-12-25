@@ -142,6 +142,7 @@ class SettingsActivity : Activity() {
             if (prefs.lang != lang) {
                 prefs.lang = lang
                 AgendaWidgetProvider.refreshAll(this)
+                MonthWidgetProvider.refreshAll(this)
                 recreate()
             }
         }
@@ -178,6 +179,7 @@ class SettingsActivity : Activity() {
         ) { style ->
             prefs.numeralStyle = style
             AgendaWidgetProvider.refreshAll(this)
+            MonthWidgetProvider.refreshAll(this)
             render()
         }
 
@@ -196,6 +198,7 @@ class SettingsActivity : Activity() {
             prefs.weekStart,
         ) { ws ->
             prefs.weekStart = ws
+            MonthWidgetProvider.refreshAll(this)
             render()
         }
 
@@ -220,6 +223,7 @@ class SettingsActivity : Activity() {
             ) {
                 prefs.hijriOffset = off
                 AgendaWidgetProvider.refreshAll(this)
+                MonthWidgetProvider.refreshAll(this)
                 render()
             }
             offsetRow.addView(pill, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
@@ -248,6 +252,30 @@ class SettingsActivity : Activity() {
         })
         promRow.addView(promSwitch)
         calCard.addView(promRow)
+
+        divider(calCard)
+
+        // Prayer Times Overlay toggle (SahlAdhan integration)
+        val adhanInstalled = PrayerTimesBridge.isSahlAdhanInstalled(this)
+        val prayerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val prayerText = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(SahlUi.text(this@SettingsActivity, getString(R.string.pref_show_prayer_times), 14f, p.ink, true))
+            val desc = if (adhanInstalled) getString(R.string.pref_show_prayer_times_desc)
+            else getString(R.string.pref_prayer_adhan_missing)
+            addView(SahlUi.text(this@SettingsActivity, desc, 12f, if (adhanInstalled) p.muted else p.gold))
+        }
+        val prayerSwitch = SahlUi.SahlSwitch(this, p, prefs.effectiveShowPrayerTimes(this)).apply {
+            onToggle = { checked -> prefs.showPrayerTimes = checked }
+        }
+        prayerRow.addView(prayerText, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
+            marginEnd = SahlUi.dp(this@SettingsActivity, 12)
+        })
+        prayerRow.addView(prayerSwitch)
+        calCard.addView(prayerRow)
 
         // Notifications
         sectionLabel(getString(R.string.settings_notifications))

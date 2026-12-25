@@ -53,6 +53,24 @@ class Prefs(context: Context) {
         get() = p.getInt("default_reminder_min", 15).coerceIn(0, 1440)
         set(v) = p.edit().putInt("default_reminder_min", v.coerceIn(0, 1440)).apply()
 
+    /**
+     * Optional Prayer-Times Overlay toggle.
+     * null = auto (ON when SahlAdhan is installed).
+     */
+    var showPrayerTimes: Boolean?
+        get() = if (p.contains("show_prayer_times")) p.getBoolean("show_prayer_times", true) else null
+        set(v) {
+            if (v == null) p.edit().remove("show_prayer_times").apply()
+            else p.edit().putBoolean("show_prayer_times", v).apply()
+        }
+
+    fun effectiveShowPrayerTimes(ctx: Context): Boolean =
+        showPrayerTimes ?: PrayerTimesBridge.isSahlAdhanInstalled(ctx)
+
+    var customCountdowns: List<CustomCountdown>
+        get() = CountdownEngine.decodeCustomCountdowns(p.getString("custom_countdowns", null))
+        set(v) = p.edit().putString("custom_countdowns", CountdownEngine.encodeCustomCountdowns(v)).apply()
+
     fun useArabicNumerals(ctx: Context): Boolean {
         val effectiveLang = ctx.resources.configuration.locales[0].language
         return NumeralFormatter.resolveArabicIndic(numeralStyle, effectiveLang)
