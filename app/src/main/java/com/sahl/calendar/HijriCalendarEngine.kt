@@ -32,6 +32,29 @@ object HijriCalendarEngine {
         return HijrahDate.from(date.plusDays(clamped.toLong()))
     }
 
+    /**
+     * Converts a Hijri (Umm al-Qura) date back to Gregorian, respecting the ±2 day [offsetDays].
+     * Day is clamped to the valid length of that Hijri month (29 or 30).
+     */
+    fun toGregorian(
+        hijriYear: Int,
+        hijriMonth: Int,
+        hijriDay: Int,
+        offsetDays: Int = 0,
+    ): LocalDate {
+        val clampedOffset = clampOffset(offsetDays)
+        val clampedYear = hijriYear.coerceIn(1300, 1600)
+        val clampedMonth = hijriMonth.coerceIn(1, 12)
+        val maxDay = hijriMonthLength(clampedYear, clampedMonth)
+        val clampedDay = hijriDay.coerceIn(1, maxDay)
+        val hd = HijrahDate.of(clampedYear, clampedMonth, clampedDay)
+        return LocalDate.from(hd).minusDays(clampedOffset.toLong())
+    }
+
+    fun hijriMonthLength(hijriYear: Int, hijriMonth: Int): Int = runCatching {
+        HijrahDate.of(hijriYear.coerceIn(1300, 1600), hijriMonth.coerceIn(1, 12), 1).lengthOfMonth()
+    }.getOrDefault(30)
+
     fun hijriYear(date: LocalDate, offsetDays: Int = 0): Int =
         toHijri(date, offsetDays).get(ChronoField.YEAR)
 

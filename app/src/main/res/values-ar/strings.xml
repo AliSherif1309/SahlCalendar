@@ -125,7 +125,63 @@
 
     <!-- Widget -->
     <string name="widget_agenda_label">جدول سهل</string>
+    <string name="widget_month_label">تقويم سهل الشهري</string>
     <string name="widget_upcoming">المواعيد القادمة</string>
     <string name="widget_no_events">لا توجد مواعيد قادمة</string>
     <string name="widget_permission_needed">افتح التطبيق لمنح صلاحية التقويم</string>
+
+    <!-- Prayer Times Overlay (SahlAdhan Integration) -->
+    <string name="pref_show_prayer_times">إظهار مواقيت الصلاة</string>
+    <string name="pref_show_prayer_times_desc">عرض فواصل مواقيت الصلاة من أذان سهل في اليوم والجدول</string>
+    <string name="pref_prayer_adhan_missing">ثبّت تطبيق أذان سهل لتفعيل عرض مواقيت الصلاة</string>
+    <string name="prayer_conflict_hint">يتعارض مع %1$s (%2$s)</string>
+
+    <!-- Pro Event Editor: Recurrence, Reminders, Color, Maps, ICS -->
+    <string name="field_repeat">التكرار</string>
+    <string name="repeat_none">بدون تكرار</string>
+    <string name="repeat_daily">يومي</string>
+    <string name="repeat_weekly">أسبوعي</string>
+    <string name="repeat_monthly">شهري</string>
+    <string name="repeat_yearly">سنوي</string>
+    <string name="field_reminders">التذكيرات</string>
+    <string name="reminder_10m">١٠ د</string>
+    <string name="reminder_30m">٣٠ د</string>
+    <string name="reminder_1h">١ س</string>
+    <string name="reminder_1d">١ ي</string>
+    <string name="field_color">اللون</string>
+    <string name="color_default">افتراضي</string>
+    <string name="open_in_maps">فتح في خرائط سهل</string>
+    <string name="maps_unavailable">لا يوجد تطبيق خرائط متاح لفتح هذا الموقع</string>
+    <string name="share_ics">مشاركة .ics</string>
+    <string name="import_ics">استيراد .ics</string>
+    <string name="ics_imported_prompt">تم الاستيراد من ملف .ics — راجع الموعد واحفظه</string>
+    <string name="ics_import_failed">تعذرت قراءة ملف التقويم .ics</string>
+    <string name="ics_share_failed">تعذر تصدير ملف .ics</string>
+
+    <!-- Hijri <-> Gregorian Converter & Smart Countdowns Sheet -->
+    <string name="converter_title">محول التاريخ والعدّاد</string>
+    <string name="tab_converter">المحول</string>
+    <string name="tab_countdowns">العدّادات</string>
+    <string name="gregorian_label">ميلادي</string>
+    <string name="hijri_label">هجري (أم القرى)</string>
+    <string name="jump_to_date">الانتقال للتاريخ</string>
+    <string name="countdown_islamic">المناسبات الإسلامية</string>
+    <string name="countdown_personal">عدّادات شخصية</string>
+    <string name="countdown_add">تثبيت عدّاد</string>
+    <string name="countdown_title_hint">اسم العدّاد (سفر، إجازة، موعد مهم…)</string>
+    <string name="countdown_empty_personal">لا توجد عدّادات شخصية مثبّتة بعد</string>
+    <string name="countdown_today">اليوم</string>
+    <string name="countdown_days_left">%1$s يوم</string>
+    <string name="countdown_one_day">يوم واحد</string>
+    <string name="countdown_days_ago">منذ %1$s يوم</string>
+    <string name="countdown_added">تم تثبيت العدّاد</string>
+    <string name="countdown_deleted">تم حذف العدّاد</string>
+    <string name="countdown_title_required">يرجى إدخال اسم للعدّاد</string>
+    <string name="field_year">السنة</string>
+    <string name="field_month">الشهر</string>
+    <string name="field_day">اليوم</string>
+    <string name="add">إضافة</string>
+    <string name="copy">نسخ</string>
+    <string name="event_copied">تم نسخ تفاصيل الموعد</string>
+    <string name="next_prayer">التالية</string>
 </resources>

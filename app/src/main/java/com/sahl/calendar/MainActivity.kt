@@ -2,17 +2,21 @@ package com.sahl.calendar
 
 import android.Manifest
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.EditText
@@ -43,6 +47,12 @@ class MainActivity : Activity() {
 
     private var calendars: List<DeviceCalendar> = emptyList()
     private var events: List<CalendarEvent> = emptyList()
+    private var prayers: List<PrayerSlot> = emptyList()
+
+    private var touchStartX = 0f
+    private var touchStartY = 0f
+    private var touchSlop = 0
+    private var swipeConsumed = false
 
     private lateinit var rootFrame: FrameLayout
     private lateinit var mainCol: LinearLayout
@@ -69,6 +79,7 @@ class MainActivity : Activity() {
         p = SahlUi.palette(this)
         viewMode = prefs.lastViewMode
         SahlUi.edgeToEdge(this)
+        touchSlop = ViewConfiguration.get(this).scaledTouchSlop
 
         buildChrome()
         setContentView(rootFrame)
@@ -76,6 +87,37 @@ class MainActivity : Activity() {
         SahlUi.applyFont(window)
 
         reloadData()
+        handleIncomingIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                touchStartX = ev.rawX
+                touchStartY = ev.rawY
+                swipeConsumed = false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!swipeConsumed && !searchOpen) {
+                    val dx = ev.rawX - touchStartX
+                    val dy = ev.rawY - touchStartY
+                    val threshold = SahlUi.dp(this, 72)
+                    if (kotlin.math.abs(dx) > threshold && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.8f && kotlin.math.abs(dx) > touchSlop * 2) {
+                        swipeConsumed = true
+                        val ar = SahlUi.isArabic(this)
+                        val delta = if (dx < 0) (if (ar) -1 else +1) else (if (ar) +1 else -1)
+                        stepPeriod(delta, animate = true)
+                    }
+                }
+            }
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun onResume() {
@@ -92,8 +134,21 @@ class MainActivity : Activity() {
         if (requestCode == REQ_CALENDAR_PERM) {
             reloadData()
             ReminderScheduler.rescheduleUpcoming(this)
-            AgendaWidgetProvider.refreshAll(this)
+            refreshWidgets()
         }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_IMPORT_ICS && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            importIcsFromUri(uri)
+        }
+    }
+
+    private fun refreshWidgets() {
+        AgendaWidgetProvider.refreshAll(this)
+        MonthWidgetProvider.refreshAll(this)
     }
 
     private fun fmtNum(s: String) = NumeralFormatter.formatDigits(s, prefs.useArabicNumerals(this))
@@ -146,6 +201,14 @@ class MainActivity : Activity() {
         }
         topBar.addView(todayPill, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
             marginEnd = SahlUi.dp(this@MainActivity, 4)
+        })
+
+        topBar.addView(SahlUi.iconButton(this, R.drawable.ic_moon, getString(R.string.converter_title), p.gold, 38) {
+            ConverterSheet.show(this, p, prefs, selectedDate) { target ->
+                selectedDate = target
+                currentMonth = YearMonth.from(target)
+                reloadData()
+            }
         })
 
         topBar.addView(SahlUi.iconButton(this, R.drawable.ic_search, getString(R.string.search), p.ink, 38) {
@@ -281,7 +344,7 @@ class MainActivity : Activity() {
         })
     }
 
-    private fun stepPeriod(delta: Int) {
+    private fun stepPeriod(delta: Int, animate: Boolean = false) {
         when (viewMode) {
             ViewMode.MONTH -> {
                 currentMonth = currentMonth.plusMonths(delta.toLong())
@@ -297,6 +360,19 @@ class MainActivity : Activity() {
             }
         }
         reloadData()
+        if (animate) {
+            val ar = SahlUi.isArabic(this)
+            val dir = if (delta > 0) 1f else -1f
+            val offset = SahlUi.dp(this, 28) * dir * (if (ar) -1f else 1f)
+            bodyContainer.alpha = 0.65f
+            bodyContainer.translationX = offset
+            bodyContainer.animate()
+                .alpha(1f)
+                .translationX(0f)
+                .setDuration(190L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator())
+                .start()
+        }
     }
 
     private fun reloadData() {
@@ -310,6 +386,7 @@ class MainActivity : Activity() {
             calendars = emptyList()
             events = emptyList()
         }
+        prayers = PrayerTimesBridge.loadPrayers(this)
         updateHeader()
         renderViewTabs()
         renderBody()
@@ -415,6 +492,9 @@ class MainActivity : Activity() {
         val hijriProminent = prefs.hijriProminent
         val today = LocalDate.now()
         val zone = ZoneId.systemDefault()
+
+        // Compact next-countdown pill (1-tap opens Converter & Countdowns sheet on Countdowns tab)
+        renderNextCountdownPill(today)
 
         val gridCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -586,13 +666,130 @@ class MainActivity : Activity() {
         if (occ != null) {
             hdr.addView(SahlUi.pill(this, getString(HijriCalendarEngine.occasionLabelRes(occ)), p.goldSoft, p.gold, p.gold))
         }
+        val dayEvents = CalendarMath.eventsForDay(filtered, date, ZoneId.systemDefault())
+        if (dayEvents.isNotEmpty()) {
+            val countPill = SahlUi.pill(this, fmtNum(dayEvents.size.toString()), p.greenSoft, p.green, p.green)
+            hdr.addView(countPill, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                marginStart = SahlUi.dp(this@MainActivity, 6)
+            })
+        }
         bodyContainer.addView(hdr)
 
-        val dayEvents = CalendarMath.eventsForDay(filtered, date, ZoneId.systemDefault())
-        if (dayEvents.isEmpty()) {
+        val dayPrayers = PrayerTimesBridge.prayersForDate(prayers, date)
+        if (dayEvents.isEmpty() && dayPrayers.isEmpty()) {
             bodyContainer.addView(emptyState(getString(R.string.no_events_today)))
         } else {
+            renderDayTimeline(dayEvents, dayPrayers)
+            if (dayEvents.isEmpty()) {
+                bodyContainer.addView(emptyState(getString(R.string.no_events_today)))
+            }
+        }
+    }
+
+    private fun renderNextCountdownPill(today: LocalDate) {
+        val ar = SahlUi.isArabic(this)
+        val useArNums = prefs.useArabicNumerals(this)
+        val islamic = CountdownEngine.upcomingIslamicCountdowns(today, prefs.hijriOffset) {
+            getString(HijriCalendarEngine.occasionLabelRes(it))
+        }
+        val personal = CountdownEngine.customCountdownItems(today, prefs.customCountdowns)
+            .filter { it.daysRemaining >= 0 }
+        val next = (islamic + personal).minByOrNull { it.daysRemaining } ?: return
+        val daysStr = when {
+            next.daysRemaining == 0L -> getString(R.string.countdown_today)
+            next.daysRemaining == 1L -> getString(R.string.countdown_one_day)
+            else -> getString(R.string.countdown_days_left, fmtNum(next.daysRemaining.toString()))
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            val h = SahlUi.dp(this@MainActivity, 12)
+            val v = SahlUi.dp(this@MainActivity, 7)
+            setPadding(h, v, h, v)
+            val r = SahlUi.dp(this@MainActivity, 14)
+            background = SahlUi.ripple(
+                SahlUi.shape(
+                    if (next.isIslamic) p.goldSoft else p.greenSoft,
+                    r,
+                    SahlUi.dp(this@MainActivity, 1),
+                    if (next.isIslamic) p.gold else p.green,
+                ),
+                if (next.isIslamic) p.gold else p.green,
+                r,
+            )
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                bottomMargin = SahlUi.dp(this@MainActivity, 10)
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                ConverterSheet.show(this@MainActivity, p, prefs, next.targetDate, initialTab = 1) { target ->
+                    selectedDate = target
+                    currentMonth = YearMonth.from(target)
+                    reloadData()
+                }
+            }
+        }
+        row.addView(
+            SahlUi.text(this, next.title, 12f, if (next.isIslamic) p.gold else p.green, true).apply {
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            },
+            LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginEnd = SahlUi.dp(this@MainActivity, 8) },
+        )
+        val badgeText = NumeralFormatter.formatDigits(daysStr, useArNums)
+        row.addView(SahlUi.text(this, badgeText, 11f, if (next.isIslamic) p.gold else p.green, true))
+        bodyContainer.addView(row)
+    }
+
+    private fun renderDayTimeline(dayEvents: List<CalendarEvent>, dayPrayers: List<PrayerSlot>) {
+        if (dayPrayers.isEmpty()) {
             dayEvents.forEach { ev -> bodyContainer.addView(eventCard(ev)) }
+            return
+        }
+        val allDayEvents = dayEvents.filter { it.allDay }
+        allDayEvents.forEach { ev -> bodyContainer.addView(eventCard(ev)) }
+
+        val entries = mutableListOf<Pair<Long, View>>()
+        dayEvents.filterNot { it.allDay }.forEach { ev ->
+            entries += ev.startMillis to eventCard(ev)
+        }
+        dayPrayers.forEach { slot ->
+            entries += slot.timeMillis to prayerDivider(slot)
+        }
+        entries.sortBy { it.first }
+        entries.forEach { (_, view) -> bodyContainer.addView(view) }
+    }
+
+    private fun prayerDivider(slot: PrayerSlot): View {
+        val zone = ZoneId.systemDefault()
+        val timeFmt = DateTimeFormatter.ofPattern("HH:mm", resources.configuration.locales[0])
+        val timeStr = fmtNum(Instant.ofEpochMilli(slot.timeMillis).atZone(zone).format(timeFmt))
+        val nowMs = System.currentTimeMillis()
+        val nextUpcoming = prayers.firstOrNull { it.timeMillis > nowMs }
+        val isNext = nextUpcoming != null && nextUpcoming.timeMillis == slot.timeMillis && nextUpcoming.name == slot.name
+        val accent = if (isNext) p.gold else p.green
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(SahlUi.dp(this@MainActivity, 4), SahlUi.dp(this@MainActivity, 3), SahlUi.dp(this@MainActivity, 4), SahlUi.dp(this@MainActivity, 7))
+
+            addView(View(this@MainActivity).apply {
+                background = SahlUi.oval(accent)
+                layoutParams = LinearLayout.LayoutParams(SahlUi.dp(this@MainActivity, if (isNext) 8 else 6), SahlUi.dp(this@MainActivity, if (isNext) 8 else 6)).apply {
+                    marginEnd = SahlUi.dp(this@MainActivity, 6)
+                }
+            })
+            val label = if (isNext) "${slot.name} · $timeStr · ${getString(R.string.next_prayer)}" else "${slot.name} · $timeStr"
+            addView(SahlUi.text(this@MainActivity, label, 11f, accent, true).apply {
+                layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                    marginEnd = SahlUi.dp(this@MainActivity, 8)
+                }
+            })
+            addView(View(this@MainActivity).apply {
+                setBackgroundColor(Color.argb(if (isNext) 130 else 65, Color.red(accent), Color.green(accent), Color.blue(accent)))
+                layoutParams = LinearLayout.LayoutParams(0, SahlUi.dp(this@MainActivity, 1), 1f)
+            })
         }
     }
 
@@ -681,11 +878,13 @@ class MainActivity : Activity() {
             bodyContainer.addView(hdr)
 
             if (dayEvs.isEmpty()) {
+                val dp = PrayerTimesBridge.prayersForDate(prayers, d)
+                if (dp.isNotEmpty()) renderDayTimeline(emptyList(), dp)
                 bodyContainer.addView(SahlUi.text(this, getString(R.string.no_events_today), 12f, p.muted).apply {
                     setPadding(SahlUi.dp(this@MainActivity, 8), SahlUi.dp(this@MainActivity, 2), 0, SahlUi.dp(this@MainActivity, 6))
                 })
             } else {
-                dayEvs.forEach { ev -> bodyContainer.addView(eventCard(ev)) }
+                renderDayTimeline(dayEvs, PrayerTimesBridge.prayersForDate(prayers, d))
             }
         }
     }
@@ -701,8 +900,9 @@ class MainActivity : Activity() {
         for (offset in 0..30) {
             val d = start.plusDays(offset.toLong())
             val dayEvs = CalendarMath.eventsForDay(filtered, d, zone)
+            val dayPrayers = PrayerTimesBridge.prayersForDate(prayers, d)
             val occ = HijriCalendarEngine.occasionFor(d, prefs.hijriOffset)
-            if (dayEvs.isEmpty() && occ == null && offset > 0) continue
+            if (dayEvs.isEmpty() && dayPrayers.isEmpty() && occ == null && offset > 0) continue
             renderedAny = true
 
             val hdr = LinearLayout(this).apply {
@@ -724,12 +924,17 @@ class MainActivity : Activity() {
             }
             bodyContainer.addView(hdr)
 
-            if (dayEvs.isEmpty()) {
+            if (dayEvs.isEmpty() && dayPrayers.isEmpty()) {
                 bodyContainer.addView(SahlUi.text(this, getString(R.string.no_events_today), 12f, p.muted).apply {
                     setPadding(SahlUi.dp(this@MainActivity, 8), SahlUi.dp(this@MainActivity, 2), 0, SahlUi.dp(this@MainActivity, 6))
                 })
             } else {
-                dayEvs.forEach { ev -> bodyContainer.addView(eventCard(ev)) }
+                renderDayTimeline(dayEvs, dayPrayers)
+                if (dayEvs.isEmpty()) {
+                    bodyContainer.addView(SahlUi.text(this, getString(R.string.no_events_today), 12f, p.muted).apply {
+                        setPadding(SahlUi.dp(this@MainActivity, 8), SahlUi.dp(this@MainActivity, 2), 0, SahlUi.dp(this@MainActivity, 6))
+                    })
+                }
             }
         }
 
@@ -784,6 +989,8 @@ class MainActivity : Activity() {
             if (!datePrefix.isNullOrBlank()) append("$datePrefix · ")
             append(formatEventTime(ev))
             if (ev.location.isNotBlank()) append(" · ${ev.location}")
+            val freq = RruleCodec.freqOf(ev.rrule)
+            if (freq != RecurrenceFreq.NONE) append(" · ${getString(RruleCodec.labelRes(freq))}")
         }
         col.addView(SahlUi.text(this, meta, 12f, p.muted).apply {
             maxLines = 1
@@ -849,6 +1056,16 @@ class MainActivity : Activity() {
             body.addView(row)
         }
 
+        val importRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, SahlUi.dp(this@MainActivity, 10), 0, 0)
+        }
+        importRow.addView(SahlUi.pill(this, getString(R.string.import_ics), p.greenSoft, p.green, p.green) {
+            launchIcsImportPicker()
+        })
+        body.addView(importRow)
+
         SahlUi.showDialog(
             this,
             p,
@@ -858,7 +1075,7 @@ class MainActivity : Activity() {
                 SahlUi.Action(getString(R.string.cancel)),
                 SahlUi.Action(getString(R.string.done), primary = true) {
                     prefs.hiddenCalendarIds = hidden
-                    AgendaWidgetProvider.refreshAll(this)
+                    refreshWidgets()
                     renderBody()
                 },
             ),
@@ -877,10 +1094,19 @@ class MainActivity : Activity() {
             setPadding(0, SahlUi.dp(this@MainActivity, 2), 0, SahlUi.dp(this@MainActivity, 8))
         })
         body.addView(SahlUi.text(this, formatEventTime(ev), 13f, p.muted))
+        val freq = RruleCodec.freqOf(ev.rrule)
+        if (freq != RecurrenceFreq.NONE) {
+            body.addView(SahlUi.text(this, "${getString(R.string.field_repeat)}: ${getString(RruleCodec.labelRes(freq))}", 12f, p.gold, true).apply {
+                setPadding(0, SahlUi.dp(this@MainActivity, 4), 0, 0)
+            })
+        }
         if (ev.location.isNotBlank()) {
             body.addView(SahlUi.text(this, ev.location, 13f, p.ink).apply {
-                setPadding(0, SahlUi.dp(this@MainActivity, 8), 0, 0)
+                setPadding(0, SahlUi.dp(this@MainActivity, 8), 0, SahlUi.dp(this@MainActivity, 6))
             })
+            body.addView(SahlUi.pill(this, getString(R.string.open_in_maps), p.greenSoft, p.green, p.green) {
+                openLocationInMaps(ev.location)
+            }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         }
         if (ev.description.isNotBlank()) {
             body.addView(SahlUi.text(this, ev.description, 13f, p.muted).apply {
@@ -889,9 +1115,35 @@ class MainActivity : Activity() {
         }
         if (ev.calendarName.isNotBlank()) {
             body.addView(SahlUi.text(this, ev.calendarName, 11f, ev.color, true).apply {
-                setPadding(0, SahlUi.dp(this@MainActivity, 12), 0, 0)
+                setPadding(0, SahlUi.dp(this@MainActivity, 10), 0, SahlUi.dp(this@MainActivity, 6))
             })
         }
+        // Share .ics + Copy summary row
+        val shareRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                topMargin = SahlUi.dp(this@MainActivity, 6)
+            }
+        }
+        shareRow.addView(SahlUi.pill(this, getString(R.string.share_ics), p.surfaceAlt, p.ink, p.ring) {
+            shareEventAsIcs(ev)
+        }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+            marginEnd = SahlUi.dp(this@MainActivity, 8)
+        })
+        shareRow.addView(SahlUi.pill(this, getString(R.string.copy), p.surfaceAlt, p.ink, p.ring) {
+            val summary = buildString {
+                append(ev.title.ifBlank { getString(R.string.app_name) })
+                append("\n$dateStr ($hijriStr)")
+                append("\n${formatEventTime(ev)}")
+                if (ev.location.isNotBlank()) append("\n${ev.location}")
+                if (ev.description.isNotBlank()) append("\n${ev.description}")
+            }
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+            cm?.setPrimaryClip(android.content.ClipData.newPlainText(ev.title, summary))
+            Toast.makeText(this, R.string.event_copied, Toast.LENGTH_SHORT).show()
+        })
+        body.addView(shareRow)
 
         val actions = mutableListOf<SahlUi.Action>()
         if (ev.calendarWritable && CalendarRepository.hasWritePermission(this)) {
@@ -919,7 +1171,7 @@ class MainActivity : Activity() {
                     if (CalendarRepository.deleteEvent(this, ev.id)) {
                         Toast.makeText(this, R.string.event_deleted, Toast.LENGTH_SHORT).show()
                         reloadData()
-                        AgendaWidgetProvider.refreshAll(this)
+                        refreshWidgets()
                     } else {
                         Toast.makeText(this, R.string.event_error, Toast.LENGTH_SHORT).show()
                     }
@@ -928,7 +1180,105 @@ class MainActivity : Activity() {
         )
     }
 
-    private fun showEventEditor(existing: CalendarEvent?, defaultDate: LocalDate) {
+    private fun openLocationInMaps(location: String) {
+        val q = location.trim()
+        if (q.isEmpty()) return
+        val geoUri = Uri.parse("geo:0,0?q=${Uri.encode(q)}")
+        val sahlMapsIntent = Intent(Intent.ACTION_VIEW, geoUri).apply {
+            setPackage(SAHL_MAPS_PKG)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            startActivity(sahlMapsIntent)
+            return
+        } catch (_: ActivityNotFoundException) {
+            // Fall through to generic geo: handler
+        }
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, geoUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.maps_unavailable, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun shareEventAsIcs(ev: CalendarEvent) {
+        val reminders = CalendarRepository.queryReminderMinutes(this, ev.id)
+        val icsData = IcsCodec.fromCalendarEvent(ev, reminders)
+        val uri = IcsCodec.writeTempShareFile(this, icsData)
+        if (uri == null) {
+            Toast.makeText(this, R.string.ics_share_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/calendar"
+            putExtra(Intent.EXTRA_SUBJECT, ev.title)
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        runCatching {
+            startActivity(Intent.createChooser(shareIntent, getString(R.string.share_ics)))
+        }.onFailure {
+            Toast.makeText(this, R.string.ics_share_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun launchIcsImportPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/calendar", "application/ics", "text/plain"))
+        }
+        runCatching {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQ_IMPORT_ICS)
+        }.onFailure {
+            Toast.makeText(this, R.string.ics_import_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        val focusDateStr = intent.getStringExtra(EXTRA_FOCUS_DATE)
+        if (!focusDateStr.isNullOrBlank()) {
+            runCatching { LocalDate.parse(focusDateStr) }.getOrNull()?.let { d ->
+                selectedDate = d
+                currentMonth = YearMonth.from(d)
+                reloadData()
+            }
+        }
+        if (intent.action == Intent.ACTION_VIEW) {
+            val uri = intent.data ?: return
+            val scheme = uri.scheme?.lowercase()
+            if (scheme == "content" || scheme == "file") {
+                importIcsFromUri(uri)
+            }
+        }
+    }
+
+    private fun importIcsFromUri(uri: Uri) {
+        val raw = runCatching {
+            contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+        }.getOrNull()
+        val parsed = raw?.let { IcsCodec.parseFirst(it) }
+        if (parsed == null) {
+            Toast.makeText(this, R.string.ics_import_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!CalendarRepository.hasWritePermission(this)) {
+            Toast.makeText(this, R.string.perm_write_needed, Toast.LENGTH_SHORT).show()
+            requestCalendarPermissions()
+            return
+        }
+        Toast.makeText(this, R.string.ics_imported_prompt, Toast.LENGTH_SHORT).show()
+        val prefillDate = if (parsed.allDay) {
+            Instant.ofEpochMilli(parsed.startMillis).atZone(ZoneOffset.UTC).toLocalDate()
+        } else {
+            Instant.ofEpochMilli(parsed.startMillis).atZone(ZoneId.systemDefault()).toLocalDate()
+        }
+        showEventEditor(existing = null, defaultDate = prefillDate, imported = parsed)
+    }
+
+    private fun showEventEditor(existing: CalendarEvent?, defaultDate: LocalDate, imported: IcsEventData? = null) {
         val writableCals = calendars.filter { it.writable }
         if (writableCals.isEmpty()) {
             Toast.makeText(this, R.string.no_writable_calendar, Toast.LENGTH_SHORT).show()
@@ -937,19 +1287,38 @@ class MainActivity : Activity() {
 
         val zone = ZoneId.systemDefault()
         var chosenCalId = existing?.calendarId?.takeIf { id -> writableCals.any { it.id == id } } ?: writableCals.first().id
-        var isAllDay = existing?.allDay ?: false
-        var startDate = existing?.let { eventLocalDate(it) } ?: defaultDate
+        var isAllDay = existing?.allDay ?: imported?.allDay ?: false
+        var startDate = existing?.let { eventLocalDate(it) }
+            ?: imported?.let {
+                if (it.allDay) Instant.ofEpochMilli(it.startMillis).atZone(ZoneOffset.UTC).toLocalDate()
+                else Instant.ofEpochMilli(it.startMillis).atZone(zone).toLocalDate()
+            }
+            ?: defaultDate
         var startTime = existing?.takeIf { !it.allDay }?.let {
+            Instant.ofEpochMilli(it.startMillis).atZone(zone).toLocalTime().withSecond(0).withNano(0)
+        } ?: imported?.takeIf { !it.allDay }?.let {
             Instant.ofEpochMilli(it.startMillis).atZone(zone).toLocalTime().withSecond(0).withNano(0)
         } ?: LocalTime.of(9, 0)
         var endDate = existing?.let {
             if (it.allDay) Instant.ofEpochMilli(maxOf(it.endMillis - 86_400_000L, it.startMillis)).atZone(ZoneOffset.UTC).toLocalDate()
             else Instant.ofEpochMilli(it.endMillis).atZone(zone).toLocalDate()
+        } ?: imported?.let {
+            if (it.allDay) Instant.ofEpochMilli(maxOf(it.endMillis - 86_400_000L, it.startMillis)).atZone(ZoneOffset.UTC).toLocalDate()
+            else Instant.ofEpochMilli(it.endMillis).atZone(zone).toLocalDate()
         } ?: defaultDate
         var endTime = existing?.takeIf { !it.allDay }?.let {
             Instant.ofEpochMilli(it.endMillis).atZone(zone).toLocalTime().withSecond(0).withNano(0)
+        } ?: imported?.takeIf { !it.allDay }?.let {
+            Instant.ofEpochMilli(it.endMillis).atZone(zone).toLocalTime().withSecond(0).withNano(0)
         } ?: startTime.plusHours(1)
-        var reminderMin = existing?.let { CalendarRepository.queryPrimaryReminderMinutes(this, it.id) } ?: prefs.defaultReminderMinutes
+
+        val selectedReminders = (
+            existing?.let { CalendarRepository.queryReminderMinutes(this, it.id) }
+                ?: imported?.reminderMinutes?.takeIf { it.isNotEmpty() }
+                ?: listOf(prefs.defaultReminderMinutes).filter { it > 0 }
+            ).toMutableSet()
+        var chosenFreq = RruleCodec.freqOf(existing?.rrule ?: imported?.rrule)
+        var chosenColor: Int? = existing?.color
 
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
@@ -974,9 +1343,9 @@ class MainActivity : Activity() {
             }
         }
 
-        val titleEt = makeField(getString(R.string.event_title_hint), existing?.title.orEmpty())
-        val locEt = makeField(getString(R.string.event_location_hint), existing?.location.orEmpty())
-        val descEt = makeField(getString(R.string.event_notes_hint), existing?.description.orEmpty(), multiline = true)
+        val titleEt = makeField(getString(R.string.event_title_hint), existing?.title ?: imported?.title.orEmpty())
+        val locEt = makeField(getString(R.string.event_location_hint), existing?.location ?: imported?.location.orEmpty())
+        val descEt = makeField(getString(R.string.event_notes_hint), existing?.description ?: imported?.description.orEmpty(), multiline = true)
         body.addView(titleEt)
         body.addView(locEt)
         body.addView(descEt)
@@ -1015,6 +1384,34 @@ class MainActivity : Activity() {
         renderCalChips()
         body.addView(calScroll)
 
+        // Prayer conflict live badge
+        val conflictTv = SahlUi.text(this, "", 11f, p.gold, true).apply {
+            visibility = View.GONE
+            val pad = SahlUi.dp(this@MainActivity, 8)
+            setPadding(pad, SahlUi.dp(this@MainActivity, 5), pad, SahlUi.dp(this@MainActivity, 5))
+            background = SahlUi.shape(p.goldSoft, SahlUi.dp(this@MainActivity, 10), SahlUi.dp(this@MainActivity, 1), p.gold)
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                bottomMargin = SahlUi.dp(this@MainActivity, 8)
+            }
+        }
+        fun updatePrayerConflictHint() {
+            if (isAllDay || prayers.isEmpty()) {
+                conflictTv.visibility = View.GONE
+                return
+            }
+            val s = LocalDateTime.of(startDate, startTime).atZone(zone).toInstant().toEpochMilli()
+            val eDate = if (endTime.isAfter(startTime)) startDate else startDate.plusDays(1)
+            val e = LocalDateTime.of(eDate, endTime).atZone(zone).toInstant().toEpochMilli()
+            val conflict = PrayerTimesBridge.findConflict(s, e, prayers)
+            if (conflict != null) {
+                val pTime = fmtNum(Instant.ofEpochMilli(conflict.timeMillis).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm", resources.configuration.locales[0])))
+                conflictTv.text = getString(R.string.prayer_conflict_hint, conflict.name, pTime)
+                conflictTv.visibility = View.VISIBLE
+            } else {
+                conflictTv.visibility = View.GONE
+            }
+        }
+
         // All-day toggle
         val allDayRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1025,19 +1422,19 @@ class MainActivity : Activity() {
         val timeRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
-                bottomMargin = SahlUi.dp(this@MainActivity, 10)
+                bottomMargin = SahlUi.dp(this@MainActivity, 8)
             }
         }
         val allDaySwitch = SahlUi.SahlSwitch(this, p, isAllDay).apply {
             onToggle = { checked ->
                 isAllDay = checked
                 timeRow.visibility = if (checked) View.GONE else View.VISIBLE
+                updatePrayerConflictHint()
             }
         }
         allDayRow.addView(allDaySwitch)
         body.addView(allDayRow)
 
-        // Simple custom +/- date & time steppers (zero AlertDialog / DatePickerDialog)
         val dateDisplayFmt = DateTimeFormatter.ofPattern("d MMM yyyy", resources.configuration.locales[0])
         val timeFmt = DateTimeFormatter.ofPattern("HH:mm", resources.configuration.locales[0])
 
@@ -1053,11 +1450,11 @@ class MainActivity : Activity() {
                     gravity = Gravity.CENTER_VERTICAL
                 }
                 val minus = SahlUi.pill(this@MainActivity, "−", Color.TRANSPARENT, p.green) {
-                    onMinus(); valTv.text = valueText()
+                    onMinus(); valTv.text = valueText(); updatePrayerConflictHint()
                 }
                 valTv = SahlUi.text(this@MainActivity, valueText(), 13f, p.ink, true).apply { gravity = Gravity.CENTER }
                 val plus = SahlUi.pill(this@MainActivity, "+", Color.TRANSPARENT, p.green) {
-                    onPlus(); valTv.text = valueText()
+                    onPlus(); valTv.text = valueText(); updatePrayerConflictHint()
                 }
                 inner.addView(minus)
                 inner.addView(valTv, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
@@ -1103,34 +1500,125 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
         )
         body.addView(timeRow)
+        body.addView(conflictTv)
+        updatePrayerConflictHint()
 
-        // Reminder selector pills
-        body.addView(SahlUi.text(this, getString(R.string.field_reminder), 12f, p.muted, true).apply {
-            setPadding(0, SahlUi.dp(this@MainActivity, 2), 0, SahlUi.dp(this@MainActivity, 6))
+        // Recurring RRULE chips
+        body.addView(SahlUi.text(this, getString(R.string.field_repeat), 12f, p.muted, true).apply {
+            setPadding(0, SahlUi.dp(this@MainActivity, 4), 0, SahlUi.dp(this@MainActivity, 6))
         })
-        val remOptions = listOf(0 to getString(R.string.reminder_none), 10 to fmtNum("10m"), 15 to fmtNum("15m"), 30 to fmtNum("30m"), 60 to fmtNum("1h"))
-        val remRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fun renderRemChips() {
-            remRow.removeAllViews()
-            remOptions.forEachIndexed { idx, (mins, label) ->
-                val active = reminderMin == mins
+        val repeatRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                bottomMargin = SahlUi.dp(this@MainActivity, 10)
+            }
+        }
+        fun renderRepeatChips() {
+            repeatRow.removeAllViews()
+            RecurrenceFreq.values().forEachIndexed { idx, freq ->
+                val active = freq == chosenFreq
                 val pill = SahlUi.pill(
                     this,
-                    label,
+                    getString(RruleCodec.labelRes(freq)),
                     if (active) p.green else p.surfaceAlt,
                     if (active) Color.WHITE else p.ink,
                     if (active) 0 else p.ring,
                 ) {
-                    reminderMin = mins
+                    chosenFreq = freq
+                    renderRepeatChips()
+                }
+                pill.textSize = 10.5f
+                pill.maxLines = 1
+                pill.ellipsize = TextUtils.TruncateAt.END
+                pill.setPadding(SahlUi.dp(this, 6), SahlUi.dp(this, 6), SahlUi.dp(this, 6), SahlUi.dp(this, 6))
+                repeatRow.addView(pill, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
+                    if (idx > 0) marginStart = SahlUi.dp(this@MainActivity, 4)
+                })
+            }
+        }
+        renderRepeatChips()
+        body.addView(repeatRow)
+
+        // Multi-reminder picker chips (10m, 30m, 1h, 1d before)
+        body.addView(SahlUi.text(this, getString(R.string.field_reminders), 12f, p.muted, true).apply {
+            setPadding(0, SahlUi.dp(this@MainActivity, 2), 0, SahlUi.dp(this@MainActivity, 6))
+        })
+        val ar = SahlUi.isArabic(this)
+        val remOptions = listOf(
+            10 to fmtNum(if (ar) "10 د" else "10m"),
+            30 to fmtNum(if (ar) "30 د" else "30m"),
+            60 to fmtNum(if (ar) "1 س" else "1h"),
+            1440 to fmtNum(if (ar) "1 ي" else "1d"),
+        )
+        val remRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                bottomMargin = SahlUi.dp(this@MainActivity, 10)
+            }
+        }
+        fun renderRemChips() {
+            remRow.removeAllViews()
+            remOptions.forEachIndexed { idx, (mins, label) ->
+                val active = mins in selectedReminders
+                val pill = SahlUi.pill(
+                    this,
+                    label,
+                    if (active) p.greenSoft else p.surfaceAlt,
+                    if (active) p.green else p.ink,
+                    if (active) p.green else p.ring,
+                ) {
+                    if (active) selectedReminders.remove(mins) else selectedReminders.add(mins)
                     renderRemChips()
                 }
                 remRow.addView(pill, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
-                    if (idx > 0) marginStart = SahlUi.dp(this@MainActivity, 4)
+                    if (idx > 0) marginStart = SahlUi.dp(this@MainActivity, 6)
                 })
             }
         }
         renderRemChips()
         body.addView(remRow)
+
+        // Event color swatches
+        body.addView(SahlUi.text(this, getString(R.string.field_color), 12f, p.muted, true).apply {
+            setPadding(0, SahlUi.dp(this@MainActivity, 2), 0, SahlUi.dp(this@MainActivity, 6))
+        })
+        val swatchColors = listOf(
+            SahlUi.EMERALD_LIGHT,
+            SahlUi.GOLD,
+            0xFF3A6CB5.toInt(),
+            0xFFEF7B7B.toInt(),
+            0xFF9C6ADE.toInt(),
+            0xFFE7A15B.toInt(),
+        )
+        val colorRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                bottomMargin = SahlUi.dp(this@MainActivity, 4)
+            }
+        }
+        fun renderColorSwatches() {
+            colorRow.removeAllViews()
+            swatchColors.forEach { col ->
+                val active = chosenColor == col
+                val size = SahlUi.dp(this, 30)
+                val dot = View(this).apply {
+                    background = SahlUi.oval(col, if (active) SahlUi.dp(this@MainActivity, 2) else 0, if (active) p.ink else Color.TRANSPARENT)
+                    layoutParams = LinearLayout.LayoutParams(size, size).apply {
+                        marginEnd = SahlUi.dp(this@MainActivity, 10)
+                    }
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener {
+                        chosenColor = if (active) null else col
+                        renderColorSwatches()
+                    }
+                }
+                colorRow.addView(dot)
+            }
+        }
+        renderColorSwatches()
+        body.addView(colorRow)
 
         var editorDialog: android.app.Dialog? = null
         editorDialog = SahlUi.showDialog(
@@ -1156,10 +1644,18 @@ class MainActivity : Activity() {
                         val e = LocalDateTime.of(eDate, endTime).atZone(zone).toInstant().toEpochMilli()
                         s to e
                     }
+                    val rrule = RruleCodec.build(chosenFreq)
+                    val reminders = selectedReminders.toList().sorted()
                     val ok = if (existing == null) {
-                        CalendarRepository.insertEvent(this, chosenCalId, title, descEt.text.toString(), locEt.text.toString(), dtStart, dtEnd, isAllDay, reminderMin) != null
+                        CalendarRepository.insertEvent(
+                            this, chosenCalId, title, descEt.text.toString(), locEt.text.toString(),
+                            dtStart, dtEnd, isAllDay, reminders, rrule, chosenColor,
+                        ) != null
                     } else {
-                        CalendarRepository.updateEvent(this, existing.id, chosenCalId, title, descEt.text.toString(), locEt.text.toString(), dtStart, dtEnd, isAllDay, reminderMin)
+                        CalendarRepository.updateEvent(
+                            this, existing.id, chosenCalId, title, descEt.text.toString(), locEt.text.toString(),
+                            dtStart, dtEnd, isAllDay, reminders, rrule, chosenColor,
+                        )
                     }
                     if (ok) {
                         Toast.makeText(this, R.string.event_saved, Toast.LENGTH_SHORT).show()
@@ -1167,7 +1663,7 @@ class MainActivity : Activity() {
                         currentMonth = YearMonth.from(startDate)
                         reloadData()
                         ReminderScheduler.rescheduleUpcoming(this)
-                        AgendaWidgetProvider.refreshAll(this)
+                        refreshWidgets()
                         editorDialog?.dismiss()
                     } else {
                         Toast.makeText(this, R.string.event_error, Toast.LENGTH_SHORT).show()
@@ -1178,6 +1674,9 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        const val EXTRA_FOCUS_DATE = "com.sahl.calendar.FOCUS_DATE"
         private const val REQ_CALENDAR_PERM = 401
+        private const val REQ_IMPORT_ICS = 402
+        private const val SAHL_MAPS_PKG = "com.sahl.maps"
     }
 }

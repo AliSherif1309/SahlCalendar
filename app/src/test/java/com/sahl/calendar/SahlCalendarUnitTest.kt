@@ -181,4 +181,181 @@ class SahlCalendarUnitTest {
         assertTrue("Missing in values-ar/strings.xml: $missingInAr", missingInAr.isEmpty())
         assertTrue("Extra in values-ar/strings.xml: $extraInAr", extraInAr.isEmpty())
     }
+
+    // ------------------------------------------------------------------ Hijri <-> Gregorian round-trip
+
+    @Test
+    fun hijriGregorianRoundTripAcrossYearsAndOffsets() {
+        val sampleDates = listOf(
+            LocalDate.of(2024, 1, 1),
+            LocalDate.of(2025, 3, 1),
+            LocalDate.of(2025, 3, 30),
+            LocalDate.of(2026, 2, 18),
+            LocalDate.of(2026, 12, 26),
+            LocalDate.of(2027, 8, 15),
+        )
+        for (offset in -2..2) {
+            for (greg in sampleDates) {
+                val hy = HijriCalendarEngine.hijriYear(greg, offset)
+                val hm = HijriCalendarEngine.hijriMonth(greg, offset)
+                val hd = HijriCalendarEngine.hijriDay(greg, offset)
+                val back = HijriCalendarEngine.toGregorian(hy, hm, hd, offset)
+                assertEquals("Round-trip failed for $greg with offset $offset", greg, back)
+            }
+        }
+        // Day clamping when month has 29 days
+        val clamped = HijriCalendarEngine.toGregorian(1446, 1, 35, 0)
+        assertTrue(clamped.year >= 2024)
+    }
+
+    // ------------------------------------------------------------------ RRULE builder / parser
+
+    @Test
+    fun rruleBuilderAndParserRoundTrip() {
+        assertNull(RruleCodec.build(RecurrenceFreq.NONE))
+        assertNull(RruleCodec.parse(null))
+        assertNull(RruleCodec.parse(""))
+        assertNull(RruleCodec.parse("INVALID_RULE"))
+        assertNull(RruleCodec.parse("FREQ=HOURLY"))
+
+        for (freq in listOf(RecurrenceFreq.DAILY, RecurrenceFreq.WEEKLY, RecurrenceFreq.MONTHLY, RecurrenceFreq.YEARLY)) {
+            val built = RruleCodec.build(freq)
+            assertEquals("FREQ=${freq.token}", built)
+            val parsed = RruleCodec.parse(built)
+            assertNotNull(parsed)
+            assertEquals(freq, parsed?.freq)
+            assertEquals(1, parsed?.interval)
+            assertEquals(freq, RruleCodec.freqOf("RRULE:$built"))
+        }
+
+        val complex = RruleSpec(freq = RecurrenceFreq.WEEKLY, interval = 2, count = 10)
+        val builtComplex = RruleCodec.build(complex)
+        assertEquals("FREQ=WEEKLY;INTERVAL=2;COUNT=10", builtComplex)
+        val parsedComplex = RruleCodec.parse("RRULE:$builtComplex")
+        assertEquals(complex, parsedComplex)
+    }
+
+    // ------------------------------------------------------------------ ICS serializer / parser
+
+    @Test
+    fun icsSerializerAndParserRoundTripTimedEvent() {
+        val start = LocalDate.of(2026, 12, 26).atTime(14, 0).atZone(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val end = LocalDate.of(2026, 12, 26).atTime(15, 30).atZone(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val original = IcsEventData(
+            uid = "test-123@sahl.calendar",
+            title = "Team Sync, Q1; Planning",
+            description = "Line 1\nLine 2, with; punctuation",
+            location = "Riyadh HQ, Floor 5",
+            startMillis = start,
+            endMillis = end,
+            allDay = false,
+            rrule = "FREQ=WEEKLY",
+            reminderMinutes = listOf(10, 30, 60),
+        )
+        val ics = IcsCodec.serialize(original)
+        assertTrue(ics.contains("BEGIN:VCALENDAR"))
+        assertTrue(ics.contains("BEGIN:VEVENT"))
+        assertTrue(ics.contains("RRULE:FREQ=WEEKLY"))
+        assertTrue(ics.contains("TRIGGER:-PT10M"))
+        assertTrue(ics.contains("TRIGGER:-PT30M"))
+        assertTrue(ics.contains("TRIGGER:-PT60M"))
+
+        val parsed = IcsCodec.parseFirst(ics)
+        assertNotNull(parsed)
+        assertEquals(original.uid, parsed?.uid)
+        assertEquals(original.title, parsed?.title)
+        assertEquals(original.description, parsed?.description)
+        assertEquals(original.location, parsed?.location)
+        assertEquals(original.startMillis, parsed?.startMillis)
+        assertEquals(original.endMillis, parsed?.endMillis)
+        assertFalse(parsed?.allDay ?: true)
+        assertEquals("FREQ=WEEKLY", parsed?.rrule)
+        assertEquals(listOf(10, 30, 60), parsed?.reminderMinutes)
+    }
+
+    @Test
+    fun icsSerializerAndParserRoundTripAllDayEventAndUnfolding() {
+        val d = LocalDate.of(2027, 1, 10)
+        val start = d.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val end = d.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val ev = IcsEventData(
+            uid = "allday-1@sahl.calendar",
+            title = "Annual Retreat",
+            startMillis = start,
+            endMillis = end,
+            allDay = true,
+        )
+        val ics = IcsCodec.serialize(ev)
+        assertTrue(ics.contains("DTSTART;VALUE=DATE:20270110"))
+        assertTrue(ics.contains("DTEND;VALUE=DATE:20270111"))
+
+        val parsed = IcsCodec.parseFirst(ics)
+        assertNotNull(parsed)
+        assertTrue(parsed?.allDay ?: false)
+        assertEquals(start, parsed?.startMillis)
+        assertEquals(end, parsed?.endMillis)
+
+        val folded = "BEGIN:VEVENT\r\nSUMMARY:Hello \r\n World\r\nDTSTART:20261226T090000Z\r\nEND:VEVENT"
+        val unfoldedEvent = IcsCodec.parseFirst(folded)
+        assertEquals("Hello World", unfoldedEvent?.title)
+
+        assertEquals(15, IcsCodec.parseTriggerMinutes("-PT15M"))
+        assertEquals(60, IcsCodec.parseTriggerMinutes("-PT1H"))
+        assertEquals(1440, IcsCodec.parseTriggerMinutes("-P1D"))
+    }
+
+    // ------------------------------------------------------------------ Countdowns math
+
+    @Test
+    fun countdownEngineComputesIslamicAndCustomCountdowns() {
+        val today = LocalDate.of(2025, 2, 20)
+        val ramadan = CountdownEngine.nextIslamicDate(today, 9, 1, offsetDays = 0)
+        assertEquals(LocalDate.of(2025, 3, 1), ramadan)
+        assertEquals(9L, CountdownEngine.daysUntil(today, ramadan))
+
+        // Respects +1 Hijri offset (arrives 1 Gregorian day earlier)
+        val ramadanOffset = CountdownEngine.nextIslamicDate(today, 9, 1, offsetDays = +1)
+        assertEquals(LocalDate.of(2025, 2, 28), ramadanOffset)
+
+        val list = CountdownEngine.upcomingIslamicCountdowns(today, 0) { it.name }
+        assertEquals(4, list.size)
+        assertTrue(list.zipWithNext().all { (a, b) -> a.daysRemaining <= b.daysRemaining })
+        assertEquals(IslamicOccasion.RAMADAN_START, list.first().occasion)
+
+        // Custom countdown serialization round-trip
+        val customs = listOf(
+            CustomCountdown("abc", "Flight to Cairo", LocalDate.of(2027, 3, 15)),
+            CustomCountdown("def", "Project Launch | v2", LocalDate.of(2027, 5, 1)),
+        )
+        val encoded = CountdownEngine.encodeCustomCountdowns(customs)
+        val decoded = CountdownEngine.decodeCustomCountdowns(encoded)
+        assertEquals(2, decoded.size)
+        assertEquals("Flight to Cairo", decoded[0].title)
+        assertEquals(LocalDate.of(2027, 3, 15), decoded[0].targetDate)
+        assertEquals("Project Launch   v2", decoded[1].title)
+    }
+
+    // ------------------------------------------------------------------ Prayer conflict detection
+
+    @Test
+    fun prayerConflictDetectionMatchesTwentyMinuteWindow() {
+        val d = LocalDate.of(2026, 12, 26)
+        val dhuhrMs = d.atTime(12, 0).atZone(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val prayers = listOf(PrayerSlot(1, "Dhuhr", dhuhrMs))
+
+        val overlapping = PrayerTimesBridge.findConflict(
+            startMillis = d.atTime(11, 30).atZone(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            endMillis = d.atTime(12, 10).atZone(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            prayers = prayers,
+        )
+        assertNotNull(overlapping)
+        assertEquals("Dhuhr", overlapping?.name)
+
+        val safe = PrayerTimesBridge.findConflict(
+            startMillis = d.atTime(10, 0).atZone(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            endMillis = d.atTime(11, 0).atZone(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            prayers = prayers,
+        )
+        assertNull(safe)
+    }
 }
