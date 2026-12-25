@@ -817,7 +817,10 @@ class MainActivity : Activity() {
             return
         }
         val hidden = prefs.hiddenCalendarIds.toMutableSet()
-        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, SahlUi.dp(this@MainActivity, 12))
+        }
 
         calendars.forEach { cal ->
             val row = LinearLayout(this).apply {
