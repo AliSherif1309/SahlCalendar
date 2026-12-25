@@ -32,30 +32,34 @@ import com.aly.typography.ArabicFonts
 import java.util.Locale
 
 /**
- * Sahl UI kit for SahlCalendar: pure platform Views only.
+ * Canonical classic SahlOS UI kit for SahlCalendar: pure platform Views only.
  * Zero AlertDialog.Builder, zero stock Switch/SeekBar, zero AndroidX/Material.
- * Dark Emerald (#091E18 / #0E2A22) & Sahl Gold (#E5BC54) palette.
+ * Dark Emerald (#0F1715 / #18221F / #1E2925 / #1E8A70) with restrained Sahl Gold (#E2C25B) micro-accents.
  */
 object SahlUi {
     const val BG_DARK = 0xFF0F1715.toInt()
     const val SURFACE_DARK = 0xFF18221F.toInt()
     const val SURFACE_ALT_DARK = 0xFF1E2925.toInt()
-    const val GOLD = 0xFFE2C25B.toInt()
+    const val RING_DARK = 0xFF2A3531.toInt()
+    const val EMERALD_DARK = 0xFF0A2A23.toInt()
     const val EMERALD = 0xFF0B5D4B.toInt()
     const val EMERALD_LIGHT = 0xFF1E8A70.toInt()
+    const val GOLD = 0xFFE2C25B.toInt()
+    const val GOLD_LIGHT = 0xFFD4AF37.toInt()
 
     class Palette(val dark: Boolean) {
-        val bg = if (dark) BG_DARK else 0xFFF4F1EA.toInt()
+        val bg = if (dark) BG_DARK else 0xFFF7F5EE.toInt()
         val surface = if (dark) SURFACE_DARK else 0xFFFFFFFF.toInt()
         val surfaceAlt = if (dark) SURFACE_ALT_DARK else 0xFFF9F7F2.toInt()
-        val ink = if (dark) 0xFFEDEBE4.toInt() else 0xFF1A2420.toInt()
-        val muted = if (dark) 0xFF9BA8A3.toInt() else 0xFF617069.toInt()
-        val ring = if (dark) 0xFF2A3531.toInt() else 0xFFDBD5C7.toInt()
-        val gold = if (dark) GOLD else 0xFFB88922.toInt()
-        val goldBright = GOLD
-        val goldSoft = if (dark) 0xFF3A3015.toInt() else 0xFFFFF4D6.toInt()
+        val ink = if (dark) 0xFFEDEBE4.toInt() else 0xFF1B2A26.toInt()
+        val muted = if (dark) 0xFF9BA8A3.toInt() else 0xFF5E6B66.toInt()
+        val ring = if (dark) RING_DARK else 0xFFDDD8CC.toInt()
+        val gold = if (dark) GOLD else GOLD_LIGHT
+        val goldSoft = if (dark) 0x24E2C25B else 0x1FD4AF37
         val green = if (dark) EMERALD_LIGHT else EMERALD
+        val emeraldDark = if (dark) EMERALD_DARK else 0xFF073D32.toInt()
         val greenSoft = if (dark) 0xFF16342A.toInt() else 0xFFE2F2EA.toInt()
+        val switchOff = if (dark) 0xFF2B3A35.toInt() else 0xFFD5DCD9.toInt()
         val danger = if (dark) 0xFFEF7B7B.toInt() else 0xFFB23A3A.toInt()
         val dangerSoft = if (dark) 0xFF3A1D1D.toInt() else 0xFFF8E3E3.toInt()
     }
@@ -264,12 +268,12 @@ object SahlUi {
             val inset = dp(context, 1).toFloat()
             rect.set(inset, inset, w - inset, h - inset)
             paint.style = Paint.Style.FILL
-            paint.color = if (checked) p.green else if (p.dark) 0xFF2B3A35.toInt() else 0xFFD5DCD9.toInt()
+            paint.color = if (checked) p.green else p.switchOff
             canvas.drawRoundRect(rect, r, r, paint)
             if (checked) {
                 paint.style = Paint.Style.STROKE
-                paint.strokeWidth = dp(context, 1).coerceAtLeast(1).toFloat() * 1.3f
-                paint.color = Color.argb(180, Color.red(p.gold), Color.green(p.gold), Color.blue(p.gold))
+                paint.strokeWidth = 1.5f * context.resources.displayMetrics.density
+                paint.color = p.gold
                 canvas.drawRoundRect(rect, r, r, paint)
             }
             paint.style = Paint.Style.FILL
@@ -308,6 +312,8 @@ object SahlUi {
         if (body != null) {
             val scroll = ScrollView(activity).apply {
                 isVerticalScrollBarEnabled = false
+                clipToPadding = false
+                setPadding(0, 0, 0, dp(activity, 12))
                 addView(body)
             }
             root.addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply {
@@ -323,12 +329,12 @@ object SahlUi {
             actions.forEachIndexed { idx, act ->
                 val bg = when {
                     act.danger -> p.dangerSoft
-                    act.primary -> p.goldBright
+                    act.primary -> p.green
                     else -> p.surfaceAlt
                 }
                 val fg = when {
                     act.danger -> p.danger
-                    act.primary -> BG_DARK
+                    act.primary -> Color.WHITE
                     else -> p.ink
                 }
                 val btn = pill(activity, act.label, bg, fg, if (act.primary || act.danger) Color.TRANSPARENT else p.ring) {

@@ -23,7 +23,7 @@
                 android:id="@+id/widget_hijri_date"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="#E5BC54"
+                android:textColor="#EDEBE4"
                 android:textSize="15sp"
                 android:textStyle="bold"
                 android:maxLines="1"
@@ -33,7 +33,7 @@
                 android:id="@+id/widget_greg_date"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="#DCE6E1"
+                android:textColor="#9BA8A3"
                 android:textSize="12sp"
                 android:maxLines="1"
                 android:ellipsize="end" />
@@ -43,12 +43,12 @@
             android:id="@+id/widget_occasion"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="#26E5BC54"
+            android:background="#24E2C25B"
             android:paddingLeft="8dp"
             android:paddingRight="8dp"
             android:paddingTop="3dp"
             android:paddingBottom="3dp"
-            android:textColor="#E5BC54"
+            android:textColor="#E2C25B"
             android:textSize="10sp"
             android:textStyle="bold"
             android:visibility="gone"
@@ -60,7 +60,7 @@
         android:layout_height="1dp"
         android:layout_marginTop="8dp"
         android:layout_marginBottom="8dp"
-        android:background="#1E4B3E"
+        android:background="#2A3531"
         android:contentDescription="@null" />
 
     <ListView
@@ -78,7 +78,7 @@
         android:layout_weight="1"
         android:gravity="center"
         android:text="@string/widget_no_events"
-        android:textColor="#8FB0A3"
+        android:textColor="#9BA8A3"
         android:textSize="12sp"
         android:visibility="gone" />
 </LinearLayout>

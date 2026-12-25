@@ -2,6 +2,7 @@ package com.sahl.calendar
 
 import android.app.Activity
 import android.content.Context
+import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -68,7 +69,7 @@ class SettingsActivity : Activity() {
     private fun fmtNum(s: String) = NumeralFormatter.formatDigits(s, prefs.useArabicNumerals(this))
 
     private fun sectionLabel(title: String) {
-        content.addView(SahlUi.text(this, title, 12f, p.gold, true).apply {
+        content.addView(SahlUi.text(this, title, 12f, p.green, true).apply {
             setPadding(SahlUi.dp(this@SettingsActivity, 4), SahlUi.dp(this@SettingsActivity, 14), 0, SahlUi.dp(this@SettingsActivity, 6))
         })
     }
@@ -107,8 +108,8 @@ class SettingsActivity : Activity() {
             val pill = SahlUi.pill(
                 this,
                 label,
-                if (active) p.goldBright else p.surfaceAlt,
-                if (active) SahlUi.BG_DARK else p.ink,
+                if (active) p.green else p.surfaceAlt,
+                if (active) Color.WHITE else p.ink,
                 if (active) 0 else p.ring,
             ) {
                 onPick(value)
@@ -203,7 +204,7 @@ class SettingsActivity : Activity() {
         // Hijri offset -2..+2 with live preview
         calCard.addView(SahlUi.text(this, getString(R.string.pref_hijri_offset), 14f, p.ink, true))
         val preview = HijriCalendarEngine.formatFull(LocalDate.now(), prefs.hijriOffset, ar, prefs.useArabicNumerals(this))
-        calCard.addView(SahlUi.text(this, getString(R.string.pref_hijri_offset_preview, preview), 12f, p.gold).apply {
+        calCard.addView(SahlUi.text(this, getString(R.string.pref_hijri_offset_preview, preview), 12f, p.green).apply {
             setPadding(0, SahlUi.dp(this@SettingsActivity, 3), 0, SahlUi.dp(this@SettingsActivity, 8))
         })
         val offsetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -213,8 +214,8 @@ class SettingsActivity : Activity() {
             val pill = SahlUi.pill(
                 this,
                 label,
-                if (active) p.goldBright else p.surfaceAlt,
-                if (active) SahlUi.BG_DARK else p.ink,
+                if (active) p.green else p.surfaceAlt,
+                if (active) Color.WHITE else p.ink,
                 if (active) 0 else p.ring,
             ) {
                 prefs.hijriOffset = off
@@ -304,7 +305,7 @@ class SettingsActivity : Activity() {
             addView(SahlUi.text(this@SettingsActivity, getString(R.string.app_name), 15f, p.ink, true))
             addView(SahlUi.text(this@SettingsActivity, getString(R.string.pref_version, fmtNum(BuildConfig.VERSION_NAME)), 12f, p.muted))
         }
-        val checkBtn = SahlUi.pill(this, getString(R.string.pref_check_updates), p.goldSoft, p.gold, p.gold) {
+        val checkBtn = SahlUi.pill(this, getString(R.string.pref_check_updates), p.greenSoft, p.green, p.green) {
             Toast.makeText(this, R.string.update_checking, Toast.LENGTH_SHORT).show()
             Updater.check(this) { res ->
                 res.onSuccess { rel ->
