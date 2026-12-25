@@ -1,0 +1,340 @@
+package com.sahl.calendar
+
+import android.app.Activity
+import android.content.Context
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import java.time.LocalDate
+
+class SettingsActivity : Activity() {
+    private lateinit var prefs: Prefs
+    private lateinit var p: SahlUi.Palette
+    private lateinit var content: LinearLayout
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(SahlUi.localize(newBase))
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        prefs = Prefs(this)
+        p = SahlUi.palette(this)
+        SahlUi.edgeToEdge(this)
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(p.bg)
+        }
+        SahlUi.applyInsets(root)
+
+        // Header bar
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(SahlUi.dp(this@SettingsActivity, 10), SahlUi.dp(this@SettingsActivity, 10), SahlUi.dp(this@SettingsActivity, 16), SahlUi.dp(this@SettingsActivity, 10))
+        }
+        header.addView(SahlUi.iconButton(this, R.drawable.ic_arrow_back, getString(R.string.back), p.ink) {
+            finish()
+        })
+        header.addView(SahlUi.text(this, getString(R.string.settings), 20f, p.ink, true).apply {
+            setPadding(SahlUi.dp(this@SettingsActivity, 6), 0, 0, 0)
+        })
+        root.addView(header)
+
+        val scroll = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+        }
+        content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = SahlUi.dp(this@SettingsActivity, 16)
+            setPadding(pad, SahlUi.dp(this@SettingsActivity, 4), pad, pad * 2)
+        }
+        scroll.addView(content)
+        root.addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+
+        setContentView(root)
+        SahlUi.applySystemBarAppearance(this, p)
+        SahlUi.applyFont(window)
+        render()
+    }
+
+    private fun fmtNum(s: String) = NumeralFormatter.formatDigits(s, prefs.useArabicNumerals(this))
+
+    private fun sectionLabel(title: String) {
+        content.addView(SahlUi.text(this, title, 12f, p.gold, true).apply {
+            setPadding(SahlUi.dp(this@SettingsActivity, 4), SahlUi.dp(this@SettingsActivity, 14), 0, SahlUi.dp(this@SettingsActivity, 6))
+        })
+    }
+
+    private fun card(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        val pad = SahlUi.dp(this@SettingsActivity, 14)
+        setPadding(pad, pad, pad, pad)
+        background = SahlUi.shape(p.surface, SahlUi.dp(this@SettingsActivity, 18), SahlUi.dp(this@SettingsActivity, 1), p.ring)
+        layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+            bottomMargin = SahlUi.dp(this@SettingsActivity, 8)
+        }
+        content.addView(this)
+    }
+
+    private fun divider(container: LinearLayout) {
+        container.addView(View(this).apply {
+            setBackgroundColor(p.ring)
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, SahlUi.dp(this@SettingsActivity, 1)).apply {
+                topMargin = SahlUi.dp(this@SettingsActivity, 12)
+                bottomMargin = SahlUi.dp(this@SettingsActivity, 12)
+            }
+        })
+    }
+
+    private fun <T> chipRow(container: LinearLayout, title: String, options: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit) {
+        container.addView(SahlUi.text(this, title, 14f, p.ink, true))
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                topMargin = SahlUi.dp(this@SettingsActivity, 8)
+            }
+        }
+        options.forEachIndexed { idx, (value, label) ->
+            val active = value == selected
+            val pill = SahlUi.pill(
+                this,
+                label,
+                if (active) p.goldBright else p.surfaceAlt,
+                if (active) SahlUi.BG_DARK else p.ink,
+                if (active) 0 else p.ring,
+            ) {
+                onPick(value)
+            }
+            row.addView(pill, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
+                if (idx > 0) marginStart = SahlUi.dp(this@SettingsActivity, 6)
+            })
+        }
+        container.addView(row)
+    }
+
+    private fun render() {
+        content.removeAllViews()
+        val ar = SahlUi.isArabic(this)
+
+        // General
+        sectionLabel(getString(R.string.settings_general))
+        val generalCard = card()
+
+        chipRow(
+            generalCard,
+            getString(R.string.pref_language),
+            listOf(
+                "system" to getString(R.string.lang_system),
+                "en" to getString(R.string.lang_en),
+                "ar" to getString(R.string.lang_ar),
+            ),
+            prefs.lang,
+        ) { lang ->
+            if (prefs.lang != lang) {
+                prefs.lang = lang
+                AgendaWidgetProvider.refreshAll(this)
+                recreate()
+            }
+        }
+
+        divider(generalCard)
+
+        chipRow(
+            generalCard,
+            getString(R.string.pref_theme),
+            listOf(
+                "dark" to getString(R.string.theme_dark),
+                "light" to getString(R.string.theme_light),
+                "system" to getString(R.string.theme_system),
+            ),
+            prefs.theme,
+        ) { theme ->
+            if (prefs.theme != theme) {
+                prefs.theme = theme
+                recreate()
+            }
+        }
+
+        divider(generalCard)
+
+        val currentNumStyle = if (prefs.useArabicNumerals(this)) NumeralFormatter.STYLE_ARABIC else NumeralFormatter.STYLE_WESTERN
+        chipRow(
+            generalCard,
+            getString(R.string.pref_numerals),
+            listOf(
+                NumeralFormatter.STYLE_ARABIC to getString(R.string.numerals_arabic),
+                NumeralFormatter.STYLE_WESTERN to getString(R.string.numerals_western),
+            ),
+            currentNumStyle,
+        ) { style ->
+            prefs.numeralStyle = style
+            AgendaWidgetProvider.refreshAll(this)
+            render()
+        }
+
+        // Calendar & Hijri
+        sectionLabel(getString(R.string.settings_calendar))
+        val calCard = card()
+
+        chipRow(
+            calCard,
+            getString(R.string.pref_week_start),
+            listOf(
+                WeekStart.SATURDAY to getString(R.string.week_start_saturday),
+                WeekStart.SUNDAY to getString(R.string.week_start_sunday),
+                WeekStart.MONDAY to getString(R.string.week_start_monday),
+            ),
+            prefs.weekStart,
+        ) { ws ->
+            prefs.weekStart = ws
+            render()
+        }
+
+        divider(calCard)
+
+        // Hijri offset -2..+2 with live preview
+        calCard.addView(SahlUi.text(this, getString(R.string.pref_hijri_offset), 14f, p.ink, true))
+        val preview = HijriCalendarEngine.formatFull(LocalDate.now(), prefs.hijriOffset, ar, prefs.useArabicNumerals(this))
+        calCard.addView(SahlUi.text(this, getString(R.string.pref_hijri_offset_preview, preview), 12f, p.gold).apply {
+            setPadding(0, SahlUi.dp(this@SettingsActivity, 3), 0, SahlUi.dp(this@SettingsActivity, 8))
+        })
+        val offsetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        (-2..2).forEachIndexed { idx, off ->
+            val label = fmtNum(if (off > 0) "+$off" else off.toString())
+            val active = prefs.hijriOffset == off
+            val pill = SahlUi.pill(
+                this,
+                label,
+                if (active) p.goldBright else p.surfaceAlt,
+                if (active) SahlUi.BG_DARK else p.ink,
+                if (active) 0 else p.ring,
+            ) {
+                prefs.hijriOffset = off
+                AgendaWidgetProvider.refreshAll(this)
+                render()
+            }
+            offsetRow.addView(pill, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
+                if (idx > 0) marginStart = SahlUi.dp(this@SettingsActivity, 5)
+            })
+        }
+        calCard.addView(offsetRow)
+
+        divider(calCard)
+
+        // Hijri prominence toggle
+        val promRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val promText = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(SahlUi.text(this@SettingsActivity, getString(R.string.pref_hijri_prominent), 14f, p.ink, true))
+            addView(SahlUi.text(this@SettingsActivity, getString(R.string.pref_hijri_prominent_desc), 12f, p.muted))
+        }
+        val promSwitch = SahlUi.SahlSwitch(this, p, prefs.hijriProminent).apply {
+            onToggle = { checked -> prefs.hijriProminent = checked }
+        }
+        promRow.addView(promText, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
+            marginEnd = SahlUi.dp(this@SettingsActivity, 12)
+        })
+        promRow.addView(promSwitch)
+        calCard.addView(promRow)
+
+        // Notifications
+        sectionLabel(getString(R.string.settings_notifications))
+        val notifCard = card()
+
+        val remRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val remText = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(SahlUi.text(this@SettingsActivity, getString(R.string.pref_reminders_enabled), 14f, p.ink, true))
+            addView(SahlUi.text(this@SettingsActivity, getString(R.string.pref_reminders_enabled_desc), 12f, p.muted))
+        }
+        val remSwitch = SahlUi.SahlSwitch(this, p, prefs.remindersEnabled).apply {
+            onToggle = { checked ->
+                prefs.remindersEnabled = checked
+                if (checked) ReminderScheduler.rescheduleUpcoming(this@SettingsActivity)
+            }
+        }
+        remRow.addView(remText, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
+            marginEnd = SahlUi.dp(this@SettingsActivity, 12)
+        })
+        remRow.addView(remSwitch)
+        notifCard.addView(remRow)
+
+        divider(notifCard)
+
+        chipRow(
+            notifCard,
+            getString(R.string.pref_default_reminder),
+            listOf(
+                5 to fmtNum("5"),
+                10 to fmtNum("10"),
+                15 to fmtNum("15"),
+                30 to fmtNum("30"),
+                60 to fmtNum("60"),
+            ),
+            prefs.defaultReminderMinutes,
+        ) { mins ->
+            prefs.defaultReminderMinutes = mins
+            ReminderScheduler.rescheduleUpcoming(this)
+            render()
+        }
+
+        // About & Updates
+        sectionLabel(getString(R.string.settings_about))
+        val aboutCard = card()
+        val versionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val verInfo = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(SahlUi.text(this@SettingsActivity, getString(R.string.app_name), 15f, p.ink, true))
+            addView(SahlUi.text(this@SettingsActivity, getString(R.string.pref_version, fmtNum(BuildConfig.VERSION_NAME)), 12f, p.muted))
+        }
+        val checkBtn = SahlUi.pill(this, getString(R.string.pref_check_updates), p.goldSoft, p.gold, p.gold) {
+            Toast.makeText(this, R.string.update_checking, Toast.LENGTH_SHORT).show()
+            Updater.check(this) { res ->
+                res.onSuccess { rel ->
+                    if (rel == null) {
+                        SahlUi.showMessage(this, p, getString(R.string.app_name), getString(R.string.update_up_to_date), listOf(SahlUi.Action(getString(R.string.done), primary = true)))
+                    } else {
+                        val msg = buildString {
+                            append(getString(R.string.update_available, rel.tag))
+                            if (rel.notes.isNotBlank()) append("\n\n${rel.notes}")
+                        }
+                        SahlUi.showMessage(
+                            this,
+                            p,
+                            getString(R.string.update_available, rel.tag),
+                            msg,
+                            listOf(
+                                SahlUi.Action(getString(R.string.cancel)),
+                                SahlUi.Action(getString(R.string.update_open_release), primary = true) {
+                                    Updater.openPage(this, rel)
+                                },
+                            ),
+                        )
+                    }
+                }.onFailure {
+                    Toast.makeText(this, R.string.update_failed, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        versionRow.addView(verInfo, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        versionRow.addView(checkBtn)
+        aboutCard.addView(versionRow)
+    }
+}

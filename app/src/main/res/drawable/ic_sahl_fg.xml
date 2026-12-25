@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Signature Gold Seal Frame -->
+    <path
+        android:pathData="M37,19h34a18,18 0,0 1,18 18v34a18,18 0,0 1,-18 18h-34a18,18 0,0 1,-18 -18v-34a18,18 0,0 1,18 -18z"
+        android:strokeWidth="2.4"
+        android:strokeAlpha="0.92"
+        android:fillColor="#00000000">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="19"
+                android:startY="19"
+                android:endX="89"
+                android:endY="89">
+                <item android:offset="0.0" android:color="#F7D36A" />
+                <item android:offset="0.5" android:color="#E5BC54" />
+                <item android:offset="1.0" android:color="#B88922" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Top Jewel Dot -->
+    <path
+        android:pathData="M54,16.8a2.2,2.2 0,1 1,0 4.4a2.2,2.2 0,1 1,0 -4.4z"
+        android:fillColor="#F7D36A" />
+    <!-- Pearl-White Calendar Grid Page -->
+    <path
+        android:pathData="M39,35h30a5.5,5.5 0,0 1,5.5 5.5v27a5.5,5.5 0,0 1,-5.5 5.5H39a5.5,5.5 0,0 1,-5.5 -5.5v-27a5.5,5.5 0,0 1,5.5 -5.5z"
+        android:fillColor="#FFF8E7" />
+    <!-- Sahl Gold Top Header Bar -->
+    <path
+        android:pathData="M39,35h30a5.5,5.5 0,0 1,5.5 5.5v5.5H33.5v-5.5a5.5,5.5 0,0 1,5.5 -5.5z"
+        android:fillColor="#E5BC54" />
+    <!-- Calendar Binding Rings -->
+    <path
+        android:pathData="M44,31.5a2,2 0,0 1,2 2v4a2,2 0,0 1,-4 0v-4a2,2 0,0 1,2 -2z M64,31.5a2,2 0,0 1,2 2v4a2,2 0,0 1,-4 0v-4a2,2 0,0 1,2 -2z"
+        android:fillColor="#0E2A22" />
+    <!-- Calendar Grid Cells (3x2 clean emerald cells + 1 highlighted gold cell) -->
+    <path
+        android:fillColor="#116B54"
+        android:pathData="M40.5,51.5h6a1.5,1.5 0,0 1,1.5 1.5v4a1.5,1.5 0,0 1,-1.5 1.5h-6a1.5,1.5 0,0 1,-1.5 -1.5v-4a1.5,1.5 0,0 1,1.5 -1.5z M51,51.5h6a1.5,1.5 0,0 1,1.5 1.5v4a1.5,1.5 0,0 1,-1.5 1.5h-6a1.5,1.5 0,0 1,-1.5 -1.5v-4a1.5,1.5 0,0 1,1.5 -1.5z M61.5,51.5h6a1.5,1.5 0,0 1,1.5 1.5v4a1.5,1.5 0,0 1,-1.5 1.5h-6a1.5,1.5 0,0 1,-1.5 -1.5v-4a1.5,1.5 0,0 1,1.5 -1.5z M40.5,61h6a1.5,1.5 0,0 1,1.5 1.5v4a1.5,1.5 0,0 1,-1.5 1.5h-6a1.5,1.5 0,0 1,-1.5 -1.5v-4a1.5,1.5 0,0 1,1.5 -1.5z M61.5,61h6a1.5,1.5 0,0 1,1.5 1.5v4a1.5,1.5 0,0 1,-1.5 1.5h-6a1.5,1.5 0,0 1,-1.5 -1.5v-4a1.5,1.5 0,0 1,1.5 -1.5z" />
+    <!-- Highlighted Today Cell in Sahl Gold -->
+    <path
+        android:fillColor="#E5BC54"
+        android:pathData="M51,61h6a1.5,1.5 0,0 1,1.5 1.5v4a1.5,1.5 0,0 1,-1.5 1.5h-6a1.5,1.5 0,0 1,-1.5 -1.5v-4a1.5,1.5 0,0 1,1.5 -1.5z" />
+</vector>

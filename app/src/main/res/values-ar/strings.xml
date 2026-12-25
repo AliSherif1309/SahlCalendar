@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">تقويم سهل</string>
+    <string name="union_short_label">التقويم</string>
+
+    <!-- Navigation & Views -->
+    <string name="view_month">شهر</string>
+    <string name="view_week">أسبوع</string>
+    <string name="view_agenda">جدول</string>
+    <string name="today">اليوم</string>
+    <string name="prev_month">الشهر السابق</string>
+    <string name="next_month">الشهر التالي</string>
+    <string name="prev_week">الأسبوع السابق</string>
+    <string name="next_week">الأسبوع التالي</string>
+    <string name="search">بحث</string>
+    <string name="search_hint">ابحث في المواعيد والمواقع والملاحظات…</string>
+    <string name="filter_calendars">التقويمات</string>
+    <string name="settings">الإعدادات</string>
+    <string name="back">رجوع</string>
+    <string name="new_event">موعد جديد</string>
+    <string name="edit_event">تعديل الموعد</string>
+    <string name="delete_event">حذف الموعد</string>
+    <string name="confirm_delete_title">حذف هذا الموعد؟</string>
+    <string name="confirm_delete_body">سيتم حذف الموعد نهائيًا من تقويمك المتزامن.</string>
+
+    <!-- Actions -->
+    <string name="save">حفظ</string>
+    <string name="cancel">إلغاء</string>
+    <string name="delete">حذف</string>
+    <string name="edit">تعديل</string>
+    <string name="close">إغلاق</string>
+    <string name="done">تم</string>
+    <string name="grant_permission">منح صلاحية التقويم</string>
+    <string name="retry">إعادة المحاولة</string>
+    <string name="show_all">إظهار الكل</string>
+    <string name="hide_all">إخفاء الكل</string>
+
+    <!-- Permissions -->
+    <string name="perm_title">مزامنة تقويمات الجهاز</string>
+    <string name="perm_body">اسمح لتقويم سهل بقراءة وتعديل تقويمات جهازك لتظهر مواعيد Google و Exchange و Outlook تلقائيًا بدون أي إعداد سحابي.</string>
+    <string name="perm_denied">صلاحية التقويم مطلوبة لعرض المواعيد المتزامنة وإدارتها.</string>
+    <string name="perm_write_needed">صلاحية الكتابة مطلوبة لإنشاء المواعيد أو تعديلها.</string>
+
+    <!-- Events -->
+    <string name="all_day">طوال اليوم</string>
+    <string name="no_events">لا توجد مواعيد مجدولة</string>
+    <string name="no_events_today">لا توجد مواعيد في هذا اليوم</string>
+    <string name="no_search_results">لم يتم العثور على مواعيد مطابقة</string>
+    <string name="no_calendars_found">لا توجد تقويمات على الجهاز</string>
+    <string name="event_title_hint">عنوان الموعد</string>
+    <string name="event_location_hint">الموقع (اختياري)</string>
+    <string name="event_notes_hint">ملاحظات (اختياري)</string>
+    <string name="event_title_required">يرجى إدخال عنوان للموعد</string>
+    <string name="event_saved">تم حفظ الموعد</string>
+    <string name="event_deleted">تم حذف الموعد</string>
+    <string name="event_error">تعذر حفظ الموعد</string>
+    <string name="no_writable_calendar">لا يوجد تقويم قابل للكتابة</string>
+    <string name="read_only_calendar">تقويم للقراءة فقط</string>
+    <string name="field_calendar">التقويم</string>
+    <string name="field_start">يبدأ</string>
+    <string name="field_end">ينتهي</string>
+    <string name="field_reminder">التذكير</string>
+    <string name="reminder_none">بدون</string>
+    <string name="reminder_min">قبل %1$s دقيقة</string>
+    <string name="reminder_hour">قبل ساعة</string>
+    <string name="reminder_day">قبل يوم</string>
+    <string name="event_starts_before_end">يجب أن يكون وقت الانتهاء بعد وقت البدء</string>
+    <string name="notif_channel_reminders">تذكيرات المواعيد</string>
+    <string name="notif_channel_reminders_desc">إشعارات قبل المواعيد القادمة في التقويم</string>
+    <string name="notif_all_day_today">موعد طوال اليوم</string>
+    <string name="notif_starting_soon">يبدأ خلال %1$s دقيقة</string>
+
+    <!-- Islamic Occasions -->
+    <string name="occ_ramadan">بداية رمضان</string>
+    <string name="occ_eid_fitr">عيد الفطر</string>
+    <string name="occ_arafah">يوم عرفة</string>
+    <string name="occ_eid_adha">عيد الأضحى</string>
+    <string name="occ_ashura">يوم عاشوراء</string>
+    <string name="occ_white_day">الأيام البيض</string>
+    <string name="occ_muharram">رأس السنة الهجرية</string>
+
+    <!-- Weekdays (short) -->
+    <string name="dow_sat_short">سبت</string>
+    <string name="dow_sun_short">أحد</string>
+    <string name="dow_mon_short">إثنين</string>
+    <string name="dow_tue_short">ثلاثاء</string>
+    <string name="dow_wed_short">أربعاء</string>
+    <string name="dow_thu_short">خميس</string>
+    <string name="dow_fri_short">جمعة</string>
+
+    <!-- Settings -->
+    <string name="settings_general">عام</string>
+    <string name="settings_calendar">التقويم والهجري</string>
+    <string name="settings_notifications">التذكيرات</string>
+    <string name="settings_about">حول التطبيق والتحديثات</string>
+    <string name="pref_language">اللغة</string>
+    <string name="lang_system">افتراضي النظام</string>
+    <string name="lang_en">English</string>
+    <string name="lang_ar">العربية</string>
+    <string name="pref_theme">المظهر</string>
+    <string name="theme_dark">الزمردي الداكن</string>
+    <string name="theme_light">العاجي الفاتح</string>
+    <string name="theme_system">افتراضي النظام</string>
+    <string name="pref_numerals">نمط الأرقام</string>
+    <string name="numerals_arabic">عربية مشرقية (١٢٣)</string>
+    <string name="numerals_western">غربية (123)</string>
+    <string name="pref_week_start">بداية الأسبوع</string>
+    <string name="week_start_saturday">السبت</string>
+    <string name="week_start_sunday">الأحد</string>
+    <string name="week_start_monday">الإثنين</string>
+    <string name="pref_hijri_offset">تعديل التاريخ الهجري</string>
+    <string name="pref_hijri_offset_preview">اليوم: %1$s</string>
+    <string name="pref_hijri_prominent">إبراز الأرقام الهجرية</string>
+    <string name="pref_hijri_prominent_desc">عرض اليوم الهجري بحجم أكبر من الميلادي في شبكة الشهر</string>
+    <string name="pref_reminders_enabled">إشعارات المواعيد</string>
+    <string name="pref_reminders_enabled_desc">إظهار تنبيهات سهل للمواعيد القادمة المتزامنة</string>
+    <string name="pref_default_reminder">وقت التذكير الافتراضي</string>
+    <string name="pref_check_updates">التحقق من التحديثات</string>
+    <string name="pref_version">الإصدار %1$s</string>
+    <string name="update_checking">جارٍ التحقق من التحديثات…</string>
+    <string name="update_up_to_date">لديك أحدث إصدار</string>
+    <string name="update_available">تحديث متوفر: %1$s</string>
+    <string name="update_open_release">فتح الإصدار</string>
+    <string name="update_failed">تعذر التحقق من التحديثات</string>
+
+    <!-- Widget -->
+    <string name="widget_agenda_label">جدول سهل</string>
+    <string name="widget_upcoming">المواعيد القادمة</string>
+    <string name="widget_no_events">لا توجد مواعيد قادمة</string>
+    <string name="widget_permission_needed">افتح التطبيق لمنح صلاحية التقويم</string>
+</resources>
