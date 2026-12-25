@@ -3,7 +3,7 @@
     android:id="@+id/widget_item_root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="#0E2A22"
+    android:background="#18221F"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingLeft="10dp"

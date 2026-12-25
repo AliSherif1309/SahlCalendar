@@ -37,10 +37,10 @@ import java.util.Locale
  * Dark Emerald (#091E18 / #0E2A22) & Sahl Gold (#E5BC54) palette.
  */
 object SahlUi {
-    const val BG_DARK = 0xFF091E18.toInt()
-    const val SURFACE_DARK = 0xFF0E2A22.toInt()
-    const val SURFACE_ALT_DARK = 0xFF14362C.toInt()
-    const val GOLD = 0xFFE5BC54.toInt()
+    const val BG_DARK = 0xFF0F1715.toInt()
+    const val SURFACE_DARK = 0xFF18221F.toInt()
+    const val SURFACE_ALT_DARK = 0xFF1E2925.toInt()
+    const val GOLD = 0xFFE2C25B.toInt()
     const val EMERALD = 0xFF0B5D4B.toInt()
     const val EMERALD_LIGHT = 0xFF1E8A70.toInt()
 
@@ -48,14 +48,14 @@ object SahlUi {
         val bg = if (dark) BG_DARK else 0xFFF4F1EA.toInt()
         val surface = if (dark) SURFACE_DARK else 0xFFFFFFFF.toInt()
         val surfaceAlt = if (dark) SURFACE_ALT_DARK else 0xFFF9F7F2.toInt()
-        val ink = if (dark) 0xFFF2EFE6.toInt() else 0xFF1A2420.toInt()
-        val muted = if (dark) 0xFF8FB0A3.toInt() else 0xFF617069.toInt()
-        val ring = if (dark) 0xFF1E4B3E.toInt() else 0xFFDBD5C7.toInt()
+        val ink = if (dark) 0xFFEDEBE4.toInt() else 0xFF1A2420.toInt()
+        val muted = if (dark) 0xFF9BA8A3.toInt() else 0xFF617069.toInt()
+        val ring = if (dark) 0xFF2A3531.toInt() else 0xFFDBD5C7.toInt()
         val gold = if (dark) GOLD else 0xFFB88922.toInt()
         val goldBright = GOLD
-        val goldSoft = if (dark) 0xFF282914.toInt() else 0xFFFFF4D6.toInt()
+        val goldSoft = if (dark) 0xFF3A3015.toInt() else 0xFFFFF4D6.toInt()
         val green = if (dark) EMERALD_LIGHT else EMERALD
-        val greenSoft = if (dark) 0xFF123B2F.toInt() else 0xFFE2F2EA.toInt()
+        val greenSoft = if (dark) 0xFF16342A.toInt() else 0xFFE2F2EA.toInt()
         val danger = if (dark) 0xFFEF7B7B.toInt() else 0xFFB23A3A.toInt()
         val dangerSoft = if (dark) 0xFF3A1D1D.toInt() else 0xFFF8E3E3.toInt()
     }
@@ -261,17 +261,20 @@ object SahlUi {
             val w = width.toFloat()
             val h = height.toFloat()
             val r = h / 2f
-            rect.set(0f, 0f, w, h)
+            val inset = dp(context, 1).toFloat()
+            rect.set(inset, inset, w - inset, h - inset)
             paint.style = Paint.Style.FILL
-            paint.color = if (checked) p.gold else p.surfaceAlt
+            paint.color = if (checked) p.green else if (p.dark) 0xFF2B3A35.toInt() else 0xFFD5DCD9.toInt()
             canvas.drawRoundRect(rect, r, r, paint)
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = dp(context, 1).toFloat()
-            paint.color = if (checked) p.gold else p.ring
-            canvas.drawRoundRect(rect, r, r, paint)
+            if (checked) {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = dp(context, 1).coerceAtLeast(1).toFloat() * 1.3f
+                paint.color = Color.argb(180, Color.red(p.gold), Color.green(p.gold), Color.blue(p.gold))
+                canvas.drawRoundRect(rect, r, r, paint)
+            }
             paint.style = Paint.Style.FILL
-            paint.color = if (checked) BG_DARK else p.muted
-            val pad = dp(context, 4).toFloat()
+            paint.color = Color.WHITE
+            val pad = dp(context, 3).toFloat()
             val knobR = r - pad
             val cx = if (checked) w - pad - knobR else pad + knobR
             canvas.drawCircle(cx, r, knobR, paint)
