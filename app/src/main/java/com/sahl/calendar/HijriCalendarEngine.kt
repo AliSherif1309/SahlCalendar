@@ -119,7 +119,7 @@ object HijriCalendarEngine {
             hm == 10 && hday == 1 -> IslamicOccasion.EID_FITR
             hm == 12 && hday == 9 -> IslamicOccasion.ARAFAH
             hm == 12 && hday == 10 -> IslamicOccasion.EID_ADHA
-            hday in 13..15 -> IslamicOccasion.WHITE_DAY
+            hday in 13..15 && !(hm == 12 && hday == 13) -> IslamicOccasion.WHITE_DAY
             else -> null
         }
     }

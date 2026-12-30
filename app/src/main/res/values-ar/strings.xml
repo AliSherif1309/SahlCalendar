@@ -184,4 +184,73 @@
     <string name="copy">نسخ</string>
     <string name="event_copied">تم نسخ تفاصيل الموعد</string>
     <string name="next_prayer">التالية</string>
+
+    <!-- Islamic Virtuous Days & Sunnah Fasting Layer -->
+    <string name="pref_virtuous_days">الأيام الفاضلة وصيام السنة</string>
+    <string name="pref_virtuous_days_desc">إظهار الأيام البيض والإثنين والخميس وعرفة وعاشوراء ورمضان وشوال والأعياد بمصادر صحيحة موثقة</string>
+    <string name="pref_fasting_reminder">تذكير ليلة الصيام</string>
+    <string name="pref_fasting_reminder_desc">إرسال تذكير مسائي هادئ في الليلة التي تسبق أيام صيام السنة</string>
+    <string name="pref_fasting_categories">فئات التذكير</string>
+    <string name="pref_fast_cat_white">الأيام البيض</string>
+    <string name="pref_fast_cat_monthu">الإثنين والخميس</string>
+    <string name="pref_fast_cat_major">المناسبات الكبرى</string>
+    <string name="pref_fasting_hour">وقت التذكير المسائي</string>
+    <string name="notif_channel_fasting">تذكيرات صيام السنة</string>
+    <string name="notif_channel_fasting_desc">تذكيرات مسائية هادئة في الليلة السابقة لأيام صيام السنة</string>
+    <string name="notif_fasting_title">غدًا: يوم فاضل</string>
+    <string name="notif_fasting_body">تذكير لطيف بمناسبة الغد: %1$s</string>
+
+    <string name="virt_status_sunnah">صيام سنة</string>
+    <string name="virt_status_obligatory">صيام فريضة</string>
+    <string name="virt_status_forbidden">يحرم الصيام</string>
+    <string name="virt_status_window">نافذة فضل</string>
+    <string name="virt_tap_details">اضغط لعرض الدليل الصحيح</string>
+
+    <string name="virt_eid_fitr_title">عيد الفطر (١ شوال)</string>
+    <string name="virt_eid_fitr_body">يوم فرح وشكر واحتفال. نهى النبي ﷺ عن صوم يوم الفطر ويوم النحر.</string>
+    <string name="virt_eid_fitr_src">صحيح البخاري ١٩٩١ · صحيح مسلم ١١٣٨</string>
+
+    <string name="virt_eid_adha_title">عيد الأضحى (١٠ ذو الحجة)</string>
+    <string name="virt_eid_adha_body">يوم أضحية وفرح واحتفال. نهى النبي ﷺ عن صوم يوم الفطر ويوم النحر.</string>
+    <string name="virt_eid_adha_src">صحيح البخاري ١٩٩١ · صحيح مسلم ١١٣٨</string>
+
+    <string name="virt_tashreeq_title">أيام التشريق (١١–١٣ ذو الحجة)</string>
+    <string name="virt_tashreeq_body">يحرم صيام هذه الأيام. قال النبي ﷺ: «أيام التشريق أيام أكل وشرب وذكر لله».</string>
+    <string name="virt_tashreeq_src">صحيح مسلم ١١٤١</string>
+
+    <string name="virt_arafah_title">يوم عرفة (٩ ذو الحجة)</string>
+    <string name="virt_arafah_body">قال النبي ﷺ: «صيام يوم عرفة أحتسب على الله أن يكفر السنة التي قبله والسنة التي بعده».</string>
+    <string name="virt_arafah_src">صحيح مسلم ١١٦٢</string>
+
+    <string name="virt_dhul_hijjah_ten_title">العشر الأول من ذي الحجة</string>
+    <string name="virt_dhul_hijjah_ten_body">قال النبي ﷺ: «ما العمل في أيام أفضل منها في هذه» يعني عشر ذي الحجة.</string>
+    <string name="virt_dhul_hijjah_ten_src">صحيح البخاري ٩٦٩</string>
+
+    <string name="virt_tasua_title">يوم تاسوعاء (٩ محرم)</string>
+    <string name="virt_tasua_body">قال النبي ﷺ في صيام التاسع من محرم: «لئن بقيت إلى قابل لأصومن التاسع».</string>
+    <string name="virt_tasua_src">صحيح مسلم ١١٣٤</string>
+
+    <string name="virt_ashura_title">يوم عاشوراء (١٠ محرم)</string>
+    <string name="virt_ashura_body">قال النبي ﷺ: «صيام يوم عاشوراء أحتسب على الله أن يكفر السنة التي قبله».</string>
+    <string name="virt_ashura_src">صحيح مسلم ١١٦٢</string>
+
+    <string name="virt_ramadan_title">شهر رمضان المبارك</string>
+    <string name="virt_ramadan_body">شهر صيام الفريضة. قال النبي ﷺ: «من صام رمضان إيمانًا واحتسابًا غفر له ما تقدم من ذنبه».</string>
+    <string name="virt_ramadan_src">صحيح البخاري ٣٨ · صحيح مسلم ٧٦٠</string>
+
+    <string name="virt_last_ten_title">العشر الأواخر من رمضان</string>
+    <string name="virt_last_ten_body">قال النبي ﷺ: «تحروا ليلة القدر في الوتر من العشر الأواخر من رمضان».</string>
+    <string name="virt_last_ten_src">صحيح البخاري ٢٠١٧ · صحيح مسلم ١١٦٩</string>
+
+    <string name="virt_shawwal_title">ست من شوال (نافذة الصيام)</string>
+    <string name="virt_shawwal_body">قال النبي ﷺ: «من صام رمضان ثم أتبعه ستًا من شوال كان كصيام الدهر».</string>
+    <string name="virt_shawwal_src">صحيح مسلم ١١٦٤</string>
+
+    <string name="virt_white_day_title">الأيام البيض (١٣–١٥ هـ)</string>
+    <string name="virt_white_day_body">عن أبي هريرة رضي الله عنه قال: «أوصاني خليلي ﷺ بصيام ثلاثة أيام من كل شهر». (باستثناء رمضان ويوم ١٣ ذي الحجة.)</string>
+    <string name="virt_white_day_src">صحيح البخاري ١٩٨١ · صحيح مسلم ٧٢١</string>
+
+    <string name="virt_mon_thu_title">صيام الإثنين والخميس</string>
+    <string name="virt_mon_thu_body">سُئل النبي ﷺ عن صوم يوم الإثنين فقال: «ذاك يوم ولدت فيه، ويوم بعثت أو أنزل علي فيه».</string>
+    <string name="virt_mon_thu_src">صحيح مسلم ١١٦٢</string>
 </resources>
