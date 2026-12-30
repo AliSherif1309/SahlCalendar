@@ -490,6 +490,7 @@ class MainActivity : Activity() {
         val filtered = visibleEvents()
         val hijriOffset = prefs.hijriOffset
         val hijriProminent = prefs.hijriProminent
+        val virtEnabled = prefs.virtuousDaysEnabled
         val today = LocalDate.now()
         val zone = ZoneId.systemDefault()
 
@@ -530,13 +531,16 @@ class MainActivity : Activity() {
                 val isToday = d == today
                 val isSelected = d == selectedDate
                 val occ = HijriCalendarEngine.occasionFor(d, hijriOffset)
+                val virt = if (virtEnabled) VirtuousDaysEngine.evaluate(d, hijriOffset) else null
                 val hDay = HijriCalendarEngine.hijriDay(d, hijriOffset)
                 val dayEvents = CalendarMath.eventsForDay(filtered, d, zone)
 
                 val bgColor = when {
                     isSelected -> p.greenSoft
                     isToday -> p.greenSoft
+                    virt?.isForbiddenFasting == true -> 0x24E2C25B
                     occ != null && occ.isMajor -> 0x24E2C25B
+                    virt != null && virt.tags.contains(VirtuousDayKind.WHITE_DAY) -> 0x161E8A70
                     occ == IslamicOccasion.WHITE_DAY -> 0x14E2C25B
                     else -> Color.TRANSPARENT
                 }
@@ -609,6 +613,21 @@ class MainActivity : Activity() {
                             marginEnd = SahlUi.dp(this@MainActivity, 2)
                         }
                     })
+                } else if (virt != null && virt.primaryTag != null) {
+                    val virtDotColor = when {
+                        virt.isForbiddenFasting -> p.gold
+                        virt.isRecommendedSpecificFast -> p.green
+                        virt.tags.contains(VirtuousDayKind.LAST_TEN_NIGHTS) -> p.gold
+                        else -> Color.TRANSPARENT
+                    }
+                    if (virtDotColor != Color.TRANSPARENT) {
+                        dotsRow.addView(View(this).apply {
+                            background = SahlUi.oval(virtDotColor)
+                            layoutParams = LinearLayout.LayoutParams(dotSize, dotSize).apply {
+                                marginEnd = SahlUi.dp(this@MainActivity, 2)
+                            }
+                        })
+                    }
                 }
                 dayEvents.take(3).forEach { ev ->
                     dotsRow.addView(View(this).apply {
@@ -674,6 +693,13 @@ class MainActivity : Activity() {
             })
         }
         bodyContainer.addView(hdr)
+
+        if (prefs.virtuousDaysEnabled) {
+            val virt = VirtuousDaysEngine.evaluate(date, prefs.hijriOffset)
+            if (virt.tags.isNotEmpty()) {
+                bodyContainer.addView(virtuousDayCard(virt))
+            }
+        }
 
         val dayPrayers = PrayerTimesBridge.prayersForDate(prayers, date)
         if (dayEvents.isEmpty() && dayPrayers.isEmpty()) {
@@ -1003,6 +1029,123 @@ class MainActivity : Activity() {
         }
         card.addView(col, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         return card
+    }
+
+    private fun virtuousBadgeColors(info: VirtuousDayInfo): Triple<Int, Int, Int> = when (info.badgeStyle) {
+        VirtuousBadgeStyle.FORBIDDEN_CELEBRATION -> Triple(p.goldSoft, p.gold, p.gold)
+        VirtuousBadgeStyle.OBLIGATORY_FAST -> Triple(p.goldSoft, p.gold, p.gold)
+        VirtuousBadgeStyle.SUNNAH_FAST -> Triple(p.greenSoft, p.green, p.green)
+        VirtuousBadgeStyle.VIRTUOUS_WINDOW -> Triple(p.surfaceAlt, p.green, p.ring)
+        VirtuousBadgeStyle.NONE -> Triple(p.surfaceAlt, p.muted, p.ring)
+    }
+
+    private fun virtuousStatusText(info: VirtuousDayInfo): String = when {
+        info.isForbiddenFasting -> getString(R.string.virt_status_forbidden)
+        info.isObligatoryFasting -> getString(R.string.virt_status_obligatory)
+        info.isRecommendedSpecificFast -> getString(R.string.virt_status_sunnah)
+        info.tags.contains(VirtuousDayKind.SHAWWAL_WINDOW) -> getString(R.string.virt_status_window)
+        else -> ""
+    }
+
+    private fun virtuousDayCard(info: VirtuousDayInfo): View {
+        val (bg, fg, stroke) = virtuousBadgeColors(info)
+        val r = SahlUi.dp(this, 16)
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val h = SahlUi.dp(this@MainActivity, 14)
+            val v = SahlUi.dp(this@MainActivity, 10)
+            setPadding(h, v, h, v)
+            background = SahlUi.ripple(SahlUi.shape(bg, r, SahlUi.dp(this@MainActivity, 1), stroke), fg, r)
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                bottomMargin = SahlUi.dp(this@MainActivity, 10)
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { showVirtuousDayDialog(info) }
+        }
+        val topRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val titles = info.tags.map { getString(it.titleRes) }.joinToString(" · ")
+        topRow.addView(SahlUi.text(this, titles, 13f, fg, true).apply {
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
+            marginEnd = SahlUi.dp(this@MainActivity, 8)
+        })
+        val status = virtuousStatusText(info)
+        if (status.isNotEmpty()) {
+            topRow.addView(SahlUi.pill(this, status, p.surface, fg, stroke).apply {
+                textSize = 10f
+                setPadding(SahlUi.dp(this@MainActivity, 8), SahlUi.dp(this@MainActivity, 3), SahlUi.dp(this@MainActivity, 8), SahlUi.dp(this@MainActivity, 3))
+            })
+        }
+        card.addView(topRow)
+        val primary = info.primaryTag
+        if (primary != null) {
+            card.addView(SahlUi.text(this, "${getString(primary.sourceRes)} · ${getString(R.string.virt_tap_details)}", 11f, p.muted).apply {
+                setPadding(0, SahlUi.dp(this@MainActivity, 4), 0, 0)
+            })
+        }
+        return card
+    }
+
+    private fun showVirtuousDayDialog(info: VirtuousDayInfo) {
+        val ar = SahlUi.isArabic(this)
+        val useArNums = prefs.useArabicNumerals(this)
+        val loc = resources.configuration.locales[0]
+        val gregStr = NumeralFormatter.formatDigits(info.date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", loc)), useArNums)
+        val hijriStr = HijriCalendarEngine.formatFull(info.date, prefs.hijriOffset, ar, useArNums)
+
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(SahlUi.text(this, gregStr, 13f, p.ink, true))
+        body.addView(SahlUi.text(this, hijriStr, 12f, p.green).apply {
+            setPadding(0, SahlUi.dp(this@MainActivity, 2), 0, SahlUi.dp(this@MainActivity, 10))
+        })
+
+        val status = virtuousStatusText(info)
+        if (status.isNotEmpty()) {
+            val (bg, fg, stroke) = virtuousBadgeColors(info)
+            body.addView(SahlUi.pill(this, status, bg, fg, stroke).apply {
+                setPadding(SahlUi.dp(this@MainActivity, 12), SahlUi.dp(this@MainActivity, 5), SahlUi.dp(this@MainActivity, 12), SahlUi.dp(this@MainActivity, 5))
+            }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                bottomMargin = SahlUi.dp(this@MainActivity, 12)
+            })
+        }
+
+        info.tags.forEach { kind ->
+            val accent = when {
+                kind.isForbiddenFast -> p.gold
+                kind.isObligatoryFast -> p.gold
+                else -> p.green
+            }
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                val pad = SahlUi.dp(this@MainActivity, 12)
+                setPadding(pad, pad, pad, pad)
+                background = SahlUi.shape(p.surfaceAlt, SahlUi.dp(this@MainActivity, 14), SahlUi.dp(this@MainActivity, 1), p.ring)
+                layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                    bottomMargin = SahlUi.dp(this@MainActivity, 10)
+                }
+            }
+            card.addView(SahlUi.text(this, getString(kind.titleRes), 14f, accent, true))
+            card.addView(SahlUi.text(this, getString(kind.virtueRes), 13f, p.ink).apply {
+                setPadding(0, SahlUi.dp(this@MainActivity, 6), 0, SahlUi.dp(this@MainActivity, 6))
+                setLineSpacing(0f, 1.35f)
+            })
+            card.addView(SahlUi.text(this, getString(kind.sourceRes), 11f, p.muted, true))
+            body.addView(card)
+        }
+
+        val dialogTitle = info.primaryTag?.let { getString(it.titleRes) } ?: getString(R.string.pref_virtuous_days)
+        SahlUi.showDialog(
+            this,
+            p,
+            dialogTitle,
+            body,
+            listOf(SahlUi.Action(getString(R.string.close), primary = true)),
+        )
     }
 
     private fun emptyState(msg: String): View = LinearLayout(this).apply {

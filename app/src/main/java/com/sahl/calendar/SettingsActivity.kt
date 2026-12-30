@@ -224,6 +224,7 @@ class SettingsActivity : Activity() {
                 prefs.hijriOffset = off
                 AgendaWidgetProvider.refreshAll(this)
                 MonthWidgetProvider.refreshAll(this)
+                ReminderScheduler.scheduleNextFastingReminder(this)
                 render()
             }
             offsetRow.addView(pill, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
@@ -277,6 +278,31 @@ class SettingsActivity : Activity() {
         prayerRow.addView(prayerSwitch)
         calCard.addView(prayerRow)
 
+        divider(calCard)
+
+        // Opt-in Islamic Virtuous Days & Sunnah Fasting layer
+        val virtRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val virtText = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(SahlUi.text(this@SettingsActivity, getString(R.string.pref_virtuous_days), 14f, p.ink, true))
+            addView(SahlUi.text(this@SettingsActivity, getString(R.string.pref_virtuous_days_desc), 12f, p.muted))
+        }
+        val virtSwitch = SahlUi.SahlSwitch(this, p, prefs.virtuousDaysEnabled).apply {
+            onToggle = { checked ->
+                prefs.virtuousDaysEnabled = checked
+                ReminderScheduler.scheduleNextFastingReminder(this@SettingsActivity)
+                render()
+            }
+        }
+        virtRow.addView(virtText, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
+            marginEnd = SahlUi.dp(this@SettingsActivity, 12)
+        })
+        virtRow.addView(virtSwitch)
+        calCard.addView(virtRow)
+
         // Notifications
         sectionLabel(getString(R.string.settings_notifications))
         val notifCard = card()
@@ -319,6 +345,95 @@ class SettingsActivity : Activity() {
             prefs.defaultReminderMinutes = mins
             ReminderScheduler.rescheduleUpcoming(this)
             render()
+        }
+
+        if (prefs.virtuousDaysEnabled) {
+            divider(notifCard)
+
+            val fastRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val fastText = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(SahlUi.text(this@SettingsActivity, getString(R.string.pref_fasting_reminder), 14f, p.ink, true))
+                addView(SahlUi.text(this@SettingsActivity, getString(R.string.pref_fasting_reminder_desc), 12f, p.muted))
+            }
+            val fastSwitch = SahlUi.SahlSwitch(this, p, prefs.fastingReminderEnabled).apply {
+                onToggle = { checked ->
+                    prefs.fastingReminderEnabled = checked
+                    if (checked && android.os.Build.VERSION.SDK_INT >= 33 &&
+                        checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                    ) {
+                        requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 403)
+                    }
+                    ReminderScheduler.scheduleNextFastingReminder(this@SettingsActivity)
+                    render()
+                }
+            }
+            fastRow.addView(fastText, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
+                marginEnd = SahlUi.dp(this@SettingsActivity, 12)
+            })
+            fastRow.addView(fastSwitch)
+            notifCard.addView(fastRow)
+
+            if (prefs.fastingReminderEnabled) {
+                notifCard.addView(SahlUi.text(this, getString(R.string.pref_fasting_categories), 12f, p.muted, true).apply {
+                    setPadding(0, SahlUi.dp(this@SettingsActivity, 10), 0, SahlUi.dp(this@SettingsActivity, 6))
+                })
+                val catRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val cats = listOf(
+                    Triple(getString(R.string.pref_fast_cat_white), prefs.fastingReminderWhiteDays) {
+                        prefs.fastingReminderWhiteDays = !prefs.fastingReminderWhiteDays
+                    },
+                    Triple(getString(R.string.pref_fast_cat_monthu), prefs.fastingReminderMonThu) {
+                        prefs.fastingReminderMonThu = !prefs.fastingReminderMonThu
+                    },
+                    Triple(getString(R.string.pref_fast_cat_major), prefs.fastingReminderMajor) {
+                        prefs.fastingReminderMajor = !prefs.fastingReminderMajor
+                    },
+                )
+                cats.forEachIndexed { idx, (label, active, toggle) ->
+                    val pill = SahlUi.pill(
+                        this,
+                        label,
+                        if (active) p.greenSoft else p.surfaceAlt,
+                        if (active) p.green else p.ink,
+                        if (active) p.green else p.ring,
+                    ) {
+                        toggle()
+                        ReminderScheduler.scheduleNextFastingReminder(this)
+                        render()
+                    }
+                    pill.maxLines = 1
+                    pill.ellipsize = android.text.TextUtils.TruncateAt.END
+                    pill.setPadding(SahlUi.dp(this, 8), SahlUi.dp(this, 6), SahlUi.dp(this, 8), SahlUi.dp(this, 6))
+                    catRow.addView(pill, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
+                        if (idx > 0) marginStart = SahlUi.dp(this@SettingsActivity, 6)
+                    })
+                }
+                notifCard.addView(catRow)
+
+                val hourRowSpacer = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(0, SahlUi.dp(this@SettingsActivity, 10), 0, 0)
+                }
+                chipRow(
+                    hourRowSpacer,
+                    getString(R.string.pref_fasting_hour),
+                    listOf(
+                        19 to fmtNum("19:00"),
+                        20 to fmtNum("20:00"),
+                        21 to fmtNum("21:00"),
+                    ),
+                    prefs.fastingReminderHour,
+                ) { hr ->
+                    prefs.fastingReminderHour = hr
+                    ReminderScheduler.scheduleNextFastingReminder(this)
+                    render()
+                }
+                notifCard.addView(hourRowSpacer)
+            }
         }
 
         // About & Updates

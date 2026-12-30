@@ -71,6 +71,39 @@ class Prefs(context: Context) {
         get() = CountdownEngine.decodeCustomCountdowns(p.getString("custom_countdowns", null))
         set(v) = p.edit().putString("custom_countdowns", CountdownEngine.encodeCustomCountdowns(v)).apply()
 
+    /** Opt-in Islamic Virtuous Days & Sunnah Fasting layer (default OFF). */
+    var virtuousDaysEnabled: Boolean
+        get() = p.getBoolean("virtuous_days_enabled", false)
+        set(v) = p.edit().putBoolean("virtuous_days_enabled", v).apply()
+
+    /** Opt-in quiet evening reminder the night before an upcoming Sunnah fasting day. */
+    var fastingReminderEnabled: Boolean
+        get() = p.getBoolean("fasting_reminder_enabled", false)
+        set(v) = p.edit().putBoolean("fasting_reminder_enabled", v).apply()
+
+    var fastingReminderWhiteDays: Boolean
+        get() = p.getBoolean("fasting_rem_white_days", true)
+        set(v) = p.edit().putBoolean("fasting_rem_white_days", v).apply()
+
+    var fastingReminderMonThu: Boolean
+        get() = p.getBoolean("fasting_rem_mon_thu", true)
+        set(v) = p.edit().putBoolean("fasting_rem_mon_thu", v).apply()
+
+    var fastingReminderMajor: Boolean
+        get() = p.getBoolean("fasting_rem_major", true)
+        set(v) = p.edit().putBoolean("fasting_rem_major", v).apply()
+
+    var fastingReminderHour: Int
+        get() = p.getInt("fasting_rem_hour", VirtuousDaysEngine.DEFAULT_REMINDER_HOUR).coerceIn(17, 23)
+        set(v) = p.edit().putInt("fasting_rem_hour", v.coerceIn(17, 23)).apply()
+
+    fun fastingReminderPreference(): ReminderPreference = ReminderPreference(
+        whiteDays = fastingReminderWhiteDays,
+        monThu = fastingReminderMonThu,
+        majorDays = fastingReminderMajor,
+        reminderHour = fastingReminderHour,
+    )
+
     fun useArabicNumerals(ctx: Context): Boolean {
         val effectiveLang = ctx.resources.configuration.locales[0].language
         return NumeralFormatter.resolveArabicIndic(numeralStyle, effectiveLang)

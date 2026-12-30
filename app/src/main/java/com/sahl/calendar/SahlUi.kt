@@ -380,6 +380,7 @@ object SahlUi {
             setPadding(m, m, m, m)
             addView(root, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER))
         }
+        applyInsets(frame)
         d.setContentView(frame)
         d.window?.apply {
             setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
