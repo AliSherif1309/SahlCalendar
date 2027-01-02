@@ -133,8 +133,15 @@
     <!-- Prayer Times Overlay (SahlAdhan Integration) -->
     <string name="pref_show_prayer_times">إظهار مواقيت الصلاة</string>
     <string name="pref_show_prayer_times_desc">عرض فواصل مواقيت الصلاة من أذان سهل في اليوم والجدول</string>
+    <string name="pref_show_prayer_bands">فواصل الصلوات في اليوم والجدول</string>
+    <string name="pref_show_prayer_bands_desc">عرض بطاقات الفجر والظهر والعصر والمغرب والعشاء مرتبة بين مواعيد اليوم</string>
     <string name="pref_prayer_adhan_missing">ثبّت تطبيق أذان سهل لتفعيل عرض مواقيت الصلاة</string>
     <string name="prayer_conflict_hint">يتعارض مع %1$s (%2$s)</string>
+    <string name="prayer_shift_before">قبل الصلاة</string>
+    <string name="prayer_shift_after">بعد الصلاة</string>
+    <string name="prayer_conflict_shifted">تم نقل الموعد خارج وقت الصلاة</string>
+    <string name="virt_friday_badge">الجمعة</string>
+    <string name="virt_ramadan_badge">رمضان</string>
 
     <!-- Pro Event Editor: Recurrence, Reminders, Color, Maps, ICS -->
     <string name="field_repeat">التكرار</string>

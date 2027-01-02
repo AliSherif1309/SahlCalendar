@@ -133,8 +133,15 @@
     <!-- Prayer Times Overlay (SahlAdhan Integration) -->
     <string name="pref_show_prayer_times">Show Prayer Times</string>
     <string name="pref_show_prayer_times_desc">Overlay SahlAdhan prayer dividers on Day and Agenda timelines</string>
+    <string name="pref_show_prayer_bands">Prayer Timeline Dividers</string>
+    <string name="pref_show_prayer_bands_desc">Interleave Fajr, Dhuhr, Asr, Maghrib, and Isha cards among daily events</string>
     <string name="pref_prayer_adhan_missing">Install SahlAdhan to enable live prayer-time overlays</string>
     <string name="prayer_conflict_hint">Overlaps with %1$s (%2$s)</string>
+    <string name="prayer_shift_before">Before Prayer</string>
+    <string name="prayer_shift_after">After Prayer</string>
+    <string name="prayer_conflict_shifted">Shifted outside prayer window</string>
+    <string name="virt_friday_badge">Friday · Jumu\'ah</string>
+    <string name="virt_ramadan_badge">Ramadan</string>
 
     <!-- Pro Event Editor: Recurrence, Reminders, Color, Maps, ICS -->
     <string name="field_repeat">Repeat</string>

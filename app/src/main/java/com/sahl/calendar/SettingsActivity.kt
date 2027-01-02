@@ -270,13 +270,38 @@ class SettingsActivity : Activity() {
             addView(SahlUi.text(this@SettingsActivity, desc, 12f, if (adhanInstalled) p.muted else p.gold))
         }
         val prayerSwitch = SahlUi.SahlSwitch(this, p, prefs.effectiveShowPrayerTimes(this)).apply {
-            onToggle = { checked -> prefs.showPrayerTimes = checked }
+            onToggle = { checked ->
+                prefs.showPrayerTimes = checked
+                render()
+            }
         }
         prayerRow.addView(prayerText, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
             marginEnd = SahlUi.dp(this@SettingsActivity, 12)
         })
         prayerRow.addView(prayerSwitch)
         calCard.addView(prayerRow)
+
+        if (prefs.effectiveShowPrayerTimes(this)) {
+            divider(calCard)
+
+            val bandsRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val bandsText = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(SahlUi.text(this@SettingsActivity, getString(R.string.pref_show_prayer_bands), 14f, p.ink, true))
+                addView(SahlUi.text(this@SettingsActivity, getString(R.string.pref_show_prayer_bands_desc), 12f, p.muted))
+            }
+            val bandsSwitch = SahlUi.SahlSwitch(this, p, prefs.effectiveShowPrayerBands(this)).apply {
+                onToggle = { checked -> prefs.showPrayerBands = checked }
+            }
+            bandsRow.addView(bandsText, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
+                marginEnd = SahlUi.dp(this@SettingsActivity, 12)
+            })
+            bandsRow.addView(bandsSwitch)
+            calCard.addView(bandsRow)
+        }
 
         divider(calCard)
 
