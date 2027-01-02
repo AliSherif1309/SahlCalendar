@@ -77,18 +77,19 @@ object PrayerTimesBridge {
     }.sortedBy { it.timeMillis }
 
     /**
-     * Returns the conflicting prayer slot if a timed event overlaps a prayer window (±20 min).
+     * Returns the conflicting fard prayer slot if a timed event overlaps a prayer window
+     * (20 min default, 45 min for Friday Jumu'ah). Excludes Sunrise.
      */
     fun findConflict(
         startMillis: Long,
         endMillis: Long,
         prayers: List<PrayerSlot>,
-    ): PrayerSlot? {
-        val effEnd = maxOf(endMillis, startMillis + 1L)
-        return prayers.firstOrNull { slot ->
-            val pStart = slot.timeMillis
-            val pEnd = slot.timeMillis + PRAYER_WINDOW_MS
-            startMillis < pEnd && effEnd > pStart
-        }
-    }
+    ): PrayerSlot? = PrayerConflictGuard.findConflict(startMillis, endMillis, prayers)?.prayer
+
+    fun findConflict(
+        startMillis: Long,
+        endMillis: Long,
+        prayers: List<PrayerSlot>,
+        zone: ZoneId,
+    ): PrayerSlot? = PrayerConflictGuard.findConflict(startMillis, endMillis, prayers, zone)?.prayer
 }

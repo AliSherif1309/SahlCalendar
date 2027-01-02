@@ -67,6 +67,20 @@ class Prefs(context: Context) {
     fun effectiveShowPrayerTimes(ctx: Context): Boolean =
         showPrayerTimes ?: PrayerTimesBridge.isSahlAdhanInstalled(ctx)
 
+    /**
+     * Prayer Timeline Divider Bands toggle for Day/Week/Agenda views.
+     * null = auto (ON when SahlAdhan prayer times are available).
+     */
+    var showPrayerBands: Boolean?
+        get() = if (p.contains("show_prayer_bands")) p.getBoolean("show_prayer_bands", true) else null
+        set(v) {
+            if (v == null) p.edit().remove("show_prayer_bands").apply()
+            else p.edit().putBoolean("show_prayer_bands", v).apply()
+        }
+
+    fun effectiveShowPrayerBands(ctx: Context): Boolean =
+        (showPrayerBands ?: true) && effectiveShowPrayerTimes(ctx)
+
     var customCountdowns: List<CustomCountdown>
         get() = CountdownEngine.decodeCustomCountdowns(p.getString("custom_countdowns", null))
         set(v) = p.edit().putString("custom_countdowns", CountdownEngine.encodeCustomCountdowns(v)).apply()

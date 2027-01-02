@@ -682,15 +682,41 @@ class MainActivity : Activity() {
         hdr.addView(titleCol, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
 
         val occ = HijriCalendarEngine.occasionFor(date, prefs.hijriOffset)
+        val hijriMonth = HijriCalendarEngine.hijriMonth(date, prefs.hijriOffset)
+        val badgeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        if (date.dayOfWeek == java.time.DayOfWeek.FRIDAY) {
+            badgeRow.addView(SahlUi.pill(this, getString(R.string.virt_friday_badge), p.goldSoft, p.gold, p.gold).apply {
+                textSize = 10f
+                setPadding(SahlUi.dp(this@MainActivity, 9), SahlUi.dp(this@MainActivity, 4), SahlUi.dp(this@MainActivity, 9), SahlUi.dp(this@MainActivity, 4))
+            })
+        }
         if (occ != null) {
-            hdr.addView(SahlUi.pill(this, getString(HijriCalendarEngine.occasionLabelRes(occ)), p.goldSoft, p.gold, p.gold))
+            badgeRow.addView(SahlUi.pill(this, getString(HijriCalendarEngine.occasionLabelRes(occ)), p.goldSoft, p.gold, p.gold).apply {
+                textSize = 10f
+                setPadding(SahlUi.dp(this@MainActivity, 9), SahlUi.dp(this@MainActivity, 4), SahlUi.dp(this@MainActivity, 9), SahlUi.dp(this@MainActivity, 4))
+            }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                if (badgeRow.childCount > 0) marginStart = SahlUi.dp(this@MainActivity, 5)
+            })
+        } else if (hijriMonth == 9) {
+            badgeRow.addView(SahlUi.pill(this, getString(R.string.virt_ramadan_badge), p.goldSoft, p.gold, p.gold).apply {
+                textSize = 10f
+                setPadding(SahlUi.dp(this@MainActivity, 9), SahlUi.dp(this@MainActivity, 4), SahlUi.dp(this@MainActivity, 9), SahlUi.dp(this@MainActivity, 4))
+            }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                if (badgeRow.childCount > 0) marginStart = SahlUi.dp(this@MainActivity, 5)
+            })
         }
         val dayEvents = CalendarMath.eventsForDay(filtered, date, ZoneId.systemDefault())
         if (dayEvents.isNotEmpty()) {
             val countPill = SahlUi.pill(this, fmtNum(dayEvents.size.toString()), p.greenSoft, p.green, p.green)
-            hdr.addView(countPill, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
-                marginStart = SahlUi.dp(this@MainActivity, 6)
+            badgeRow.addView(countPill, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                if (badgeRow.childCount > 0) marginStart = SahlUi.dp(this@MainActivity, 6)
             })
+        }
+        if (badgeRow.childCount > 0) {
+            hdr.addView(badgeRow)
         }
         bodyContainer.addView(hdr)
 
@@ -701,7 +727,11 @@ class MainActivity : Activity() {
             }
         }
 
-        val dayPrayers = PrayerTimesBridge.prayersForDate(prayers, date)
+        val dayPrayers = if (prefs.effectiveShowPrayerBands(this)) {
+            PrayerConflictGuard.filterFardPrayers(PrayerTimesBridge.prayersForDate(prayers, date))
+        } else {
+            emptyList()
+        }
         if (dayEvents.isEmpty() && dayPrayers.isEmpty()) {
             bodyContainer.addView(emptyState(getString(R.string.no_events_today)))
         } else {
@@ -769,7 +799,8 @@ class MainActivity : Activity() {
     }
 
     private fun renderDayTimeline(dayEvents: List<CalendarEvent>, dayPrayers: List<PrayerSlot>) {
-        if (dayPrayers.isEmpty()) {
+        val fardPrayers = PrayerConflictGuard.filterFardPrayers(dayPrayers)
+        if (fardPrayers.isEmpty()) {
             dayEvents.forEach { ev -> bodyContainer.addView(eventCard(ev)) }
             return
         }
@@ -780,7 +811,7 @@ class MainActivity : Activity() {
         dayEvents.filterNot { it.allDay }.forEach { ev ->
             entries += ev.startMillis to eventCard(ev)
         }
-        dayPrayers.forEach { slot ->
+        fardPrayers.forEach { slot ->
             entries += slot.timeMillis to prayerDivider(slot)
         }
         entries.sortBy { it.first }
@@ -789,33 +820,60 @@ class MainActivity : Activity() {
 
     private fun prayerDivider(slot: PrayerSlot): View {
         val zone = ZoneId.systemDefault()
-        val timeFmt = DateTimeFormatter.ofPattern("HH:mm", resources.configuration.locales[0])
-        val timeStr = fmtNum(Instant.ofEpochMilli(slot.timeMillis).atZone(zone).format(timeFmt))
+        val ar = SahlUi.isArabic(this)
+        val useArNums = prefs.useArabicNumerals(this)
+        val fard = PrayerConflictGuard.classifyFard(slot.name)
+        val isJumuah = PrayerConflictGuard.isFridayJumuah(slot, zone)
+        val displayName = if (fard != null) {
+            PrayerConflictGuard.localizedPrayerName(fard, isJumuah, ar)
+        } else {
+            slot.name
+        }
+        val rawTime = Instant.ofEpochMilli(slot.timeMillis).atZone(zone)
+            .format(DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.US))
+        val timeStr = NumeralFormatter.formatDigits(
+            if (ar) rawTime.replace("AM", "ص").replace("PM", "م") else rawTime,
+            useArNums,
+        )
         val nowMs = System.currentTimeMillis()
-        val nextUpcoming = prayers.firstOrNull { it.timeMillis > nowMs }
+        val nextUpcoming = PrayerConflictGuard.filterFardPrayers(prayers).firstOrNull { it.timeMillis > nowMs }
         val isNext = nextUpcoming != null && nextUpcoming.timeMillis == slot.timeMillis && nextUpcoming.name == slot.name
-        val accent = if (isNext) p.gold else p.green
+        val accent = if (isNext || isJumuah) p.gold else p.green
+        val bg = if (isNext || isJumuah) p.goldSoft else p.greenSoft
+        val borderColor = Color.argb(if (isNext) 140 else 75, Color.red(accent), Color.green(accent), Color.blue(accent))
+
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(SahlUi.dp(this@MainActivity, 4), SahlUi.dp(this@MainActivity, 3), SahlUi.dp(this@MainActivity, 4), SahlUi.dp(this@MainActivity, 7))
+            val h = SahlUi.dp(this@MainActivity, 11)
+            val v = SahlUi.dp(this@MainActivity, 6)
+            setPadding(h, v, h, v)
+            background = SahlUi.shape(bg, SahlUi.dp(this@MainActivity, 12), SahlUi.dp(this@MainActivity, 1), borderColor)
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                bottomMargin = SahlUi.dp(this@MainActivity, 7)
+            }
 
             addView(View(this@MainActivity).apply {
                 background = SahlUi.oval(accent)
                 layoutParams = LinearLayout.LayoutParams(SahlUi.dp(this@MainActivity, if (isNext) 8 else 6), SahlUi.dp(this@MainActivity, if (isNext) 8 else 6)).apply {
-                    marginEnd = SahlUi.dp(this@MainActivity, 6)
-                }
-            })
-            val label = if (isNext) "${slot.name} · $timeStr · ${getString(R.string.next_prayer)}" else "${slot.name} · $timeStr"
-            addView(SahlUi.text(this@MainActivity, label, 11f, accent, true).apply {
-                layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
                     marginEnd = SahlUi.dp(this@MainActivity, 8)
                 }
             })
-            addView(View(this@MainActivity).apply {
-                setBackgroundColor(Color.argb(if (isNext) 130 else 65, Color.red(accent), Color.green(accent), Color.blue(accent)))
-                layoutParams = LinearLayout.LayoutParams(0, SahlUi.dp(this@MainActivity, 1), 1f)
+
+            addView(SahlUi.text(this@MainActivity, displayName, 12f, accent, true).apply {
+                layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
             })
+
+            if (isNext) {
+                addView(SahlUi.pill(this@MainActivity, getString(R.string.next_prayer), p.surface, accent, borderColor).apply {
+                    textSize = 9.5f
+                    setPadding(SahlUi.dp(this@MainActivity, 7), SahlUi.dp(this@MainActivity, 2), SahlUi.dp(this@MainActivity, 7), SahlUi.dp(this@MainActivity, 2))
+                }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                    marginEnd = SahlUi.dp(this@MainActivity, 8)
+                })
+            }
+
+            addView(SahlUi.text(this@MainActivity, timeStr, 12f, accent, true))
         }
     }
 
@@ -904,13 +962,18 @@ class MainActivity : Activity() {
             bodyContainer.addView(hdr)
 
             if (dayEvs.isEmpty()) {
-                val dp = PrayerTimesBridge.prayersForDate(prayers, d)
+                val dp = if (prefs.effectiveShowPrayerBands(this)) {
+                    PrayerConflictGuard.filterFardPrayers(PrayerTimesBridge.prayersForDate(prayers, d))
+                } else emptyList()
                 if (dp.isNotEmpty()) renderDayTimeline(emptyList(), dp)
                 bodyContainer.addView(SahlUi.text(this, getString(R.string.no_events_today), 12f, p.muted).apply {
                     setPadding(SahlUi.dp(this@MainActivity, 8), SahlUi.dp(this@MainActivity, 2), 0, SahlUi.dp(this@MainActivity, 6))
                 })
             } else {
-                renderDayTimeline(dayEvs, PrayerTimesBridge.prayersForDate(prayers, d))
+                val dp = if (prefs.effectiveShowPrayerBands(this)) {
+                    PrayerConflictGuard.filterFardPrayers(PrayerTimesBridge.prayersForDate(prayers, d))
+                } else emptyList()
+                renderDayTimeline(dayEvs, dp)
             }
         }
     }
@@ -926,7 +989,9 @@ class MainActivity : Activity() {
         for (offset in 0..30) {
             val d = start.plusDays(offset.toLong())
             val dayEvs = CalendarMath.eventsForDay(filtered, d, zone)
-            val dayPrayers = PrayerTimesBridge.prayersForDate(prayers, d)
+            val dayPrayers = if (prefs.effectiveShowPrayerBands(this)) {
+                PrayerConflictGuard.filterFardPrayers(PrayerTimesBridge.prayersForDate(prayers, d))
+            } else emptyList()
             val occ = HijriCalendarEngine.occasionFor(d, prefs.hijriOffset)
             if (dayEvs.isEmpty() && dayPrayers.isEmpty() && occ == null && offset > 0) continue
             renderedAny = true
@@ -1527,33 +1592,91 @@ class MainActivity : Activity() {
         renderCalChips()
         body.addView(calScroll)
 
-        // Prayer conflict live badge
-        val conflictTv = SahlUi.text(this, "", 11f, p.gold, true).apply {
+        // Prayer conflict guard banner with 1-tap Before / After shift actions
+        val arEditor = SahlUi.isArabic(this)
+        val useArNumsEditor = prefs.useArabicNumerals(this)
+        val dateDisplayFmt = DateTimeFormatter.ofPattern("d MMM yyyy", resources.configuration.locales[0])
+        val timeFmt = DateTimeFormatter.ofPattern("HH:mm", resources.configuration.locales[0])
+        var startDateValTv: TextView? = null
+        var startTimeValTv: TextView? = null
+        var endTimeValTv: TextView? = null
+
+        val conflictCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            val pad = SahlUi.dp(this@MainActivity, 8)
-            setPadding(pad, SahlUi.dp(this@MainActivity, 5), pad, SahlUi.dp(this@MainActivity, 5))
-            background = SahlUi.shape(p.goldSoft, SahlUi.dp(this@MainActivity, 10), SahlUi.dp(this@MainActivity, 1), p.gold)
+            val pad = SahlUi.dp(this@MainActivity, 10)
+            setPadding(pad, SahlUi.dp(this@MainActivity, 8), pad, SahlUi.dp(this@MainActivity, 8))
+            background = SahlUi.shape(p.goldSoft, SahlUi.dp(this@MainActivity, 12), SahlUi.dp(this@MainActivity, 1), p.gold)
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
-                bottomMargin = SahlUi.dp(this@MainActivity, 8)
+                bottomMargin = SahlUi.dp(this@MainActivity, 10)
             }
         }
+        val conflictTv = SahlUi.text(this, "", 12f, p.gold, true).apply {
+            setPadding(0, 0, 0, SahlUi.dp(this@MainActivity, 6))
+        }
+        val shiftBtnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        var currentConflict: PrayerConflict? = null
+
+        fun refreshDateAndTimeLabels() {
+            startDateValTv?.text = fmtNum(startDate.format(dateDisplayFmt))
+            startTimeValTv?.text = fmtNum(startTime.format(timeFmt))
+            endTimeValTv?.text = fmtNum(endTime.format(timeFmt))
+        }
+
         fun updatePrayerConflictHint() {
             if (isAllDay || prayers.isEmpty()) {
-                conflictTv.visibility = View.GONE
+                currentConflict = null
+                conflictCard.visibility = View.GONE
                 return
             }
             val s = LocalDateTime.of(startDate, startTime).atZone(zone).toInstant().toEpochMilli()
             val eDate = if (endTime.isAfter(startTime)) startDate else startDate.plusDays(1)
             val e = LocalDateTime.of(eDate, endTime).atZone(zone).toInstant().toEpochMilli()
-            val conflict = PrayerTimesBridge.findConflict(s, e, prayers)
+            val conflict = PrayerConflictGuard.findConflict(s, e, prayers, zone)
+            currentConflict = conflict
             if (conflict != null) {
-                val pTime = fmtNum(Instant.ofEpochMilli(conflict.timeMillis).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm", resources.configuration.locales[0])))
-                conflictTv.text = getString(R.string.prayer_conflict_hint, conflict.name, pTime)
-                conflictTv.visibility = View.VISIBLE
+                conflictTv.text = PrayerConflictGuard.formatMessage(conflict, arEditor, useArNumsEditor, zone)
+                conflictCard.visibility = View.VISIBLE
             } else {
-                conflictTv.visibility = View.GONE
+                conflictCard.visibility = View.GONE
             }
         }
+
+        fun applyShiftedSlot(newStartMs: Long, newEndMs: Long) {
+            val sZdt = Instant.ofEpochMilli(newStartMs).atZone(zone)
+            val eZdt = Instant.ofEpochMilli(newEndMs).atZone(zone)
+            startDate = sZdt.toLocalDate()
+            startTime = sZdt.toLocalTime().withSecond(0).withNano(0)
+            endDate = eZdt.toLocalDate()
+            endTime = eZdt.toLocalTime().withSecond(0).withNano(0)
+            refreshDateAndTimeLabels()
+            updatePrayerConflictHint()
+            Toast.makeText(this, R.string.prayer_conflict_shifted, Toast.LENGTH_SHORT).show()
+        }
+
+        shiftBtnRow.addView(
+            SahlUi.pill(this, getString(R.string.prayer_shift_before), p.surface, p.gold, p.gold) {
+                currentConflict?.let { applyShiftedSlot(it.shiftBeforeStartMillis, it.shiftBeforeEndMillis) }
+            }.apply {
+                textSize = 11f
+                setPadding(SahlUi.dp(this@MainActivity, 10), SahlUi.dp(this@MainActivity, 5), SahlUi.dp(this@MainActivity, 10), SahlUi.dp(this@MainActivity, 5))
+            },
+            LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginEnd = SahlUi.dp(this@MainActivity, 6) },
+        )
+        shiftBtnRow.addView(
+            SahlUi.pill(this, getString(R.string.prayer_shift_after), p.gold, SahlUi.BG_DARK, p.gold) {
+                currentConflict?.let { applyShiftedSlot(it.shiftAfterStartMillis, it.shiftAfterEndMillis) }
+            }.apply {
+                textSize = 11f
+                setPadding(SahlUi.dp(this@MainActivity, 10), SahlUi.dp(this@MainActivity, 5), SahlUi.dp(this@MainActivity, 10), SahlUi.dp(this@MainActivity, 5))
+            },
+            LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
+        )
+        conflictCard.addView(conflictTv)
+        conflictCard.addView(shiftBtnRow)
 
         // All-day toggle
         val allDayRow = LinearLayout(this).apply {
@@ -1578,10 +1701,13 @@ class MainActivity : Activity() {
         allDayRow.addView(allDaySwitch)
         body.addView(allDayRow)
 
-        val dateDisplayFmt = DateTimeFormatter.ofPattern("d MMM yyyy", resources.configuration.locales[0])
-        val timeFmt = DateTimeFormatter.ofPattern("HH:mm", resources.configuration.locales[0])
-
-        fun makeStepper(label: String, valueText: () -> String, onMinus: () -> Unit, onPlus: () -> Unit): LinearLayout {
+        fun makeStepper(
+            label: String,
+            valueText: () -> String,
+            onValView: (TextView) -> Unit,
+            onMinus: () -> Unit,
+            onPlus: () -> Unit,
+        ): LinearLayout {
             lateinit var valTv: TextView
             return LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -1596,6 +1722,7 @@ class MainActivity : Activity() {
                     onMinus(); valTv.text = valueText(); updatePrayerConflictHint()
                 }
                 valTv = SahlUi.text(this@MainActivity, valueText(), 13f, p.ink, true).apply { gravity = Gravity.CENTER }
+                onValView(valTv)
                 val plus = SahlUi.pill(this@MainActivity, "+", Color.TRANSPARENT, p.green) {
                     onPlus(); valTv.text = valueText(); updatePrayerConflictHint()
                 }
@@ -1616,6 +1743,7 @@ class MainActivity : Activity() {
             makeStepper(
                 getString(R.string.field_start),
                 { fmtNum(startDate.format(dateDisplayFmt)) },
+                { startDateValTv = it },
                 { startDate = startDate.minusDays(1); if (endDate.isBefore(startDate)) endDate = startDate },
                 { startDate = startDate.plusDays(1); if (endDate.isBefore(startDate)) endDate = startDate },
             ),
@@ -1628,6 +1756,7 @@ class MainActivity : Activity() {
             makeStepper(
                 getString(R.string.field_start),
                 { fmtNum(startTime.format(timeFmt)) },
+                { startTimeValTv = it },
                 { startTime = startTime.minusMinutes(30) },
                 { startTime = startTime.plusMinutes(30) },
             ),
@@ -1637,13 +1766,14 @@ class MainActivity : Activity() {
             makeStepper(
                 getString(R.string.field_end),
                 { fmtNum(endTime.format(timeFmt)) },
+                { endTimeValTv = it },
                 { endTime = endTime.minusMinutes(30) },
                 { endTime = endTime.plusMinutes(30) },
             ),
             LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
         )
         body.addView(timeRow)
-        body.addView(conflictTv)
+        body.addView(conflictCard)
         updatePrayerConflictHint()
 
         // Recurring RRULE chips
